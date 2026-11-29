@@ -738,7 +738,7 @@
             </div>
             <div class="field">
               <label>Chave Pix (CPF, CNPJ, telefone, e-mail ou aleatória)</label>
-              <input type="text" id="cfgChavePix" placeholder="50925272000170" />
+              <input type="text" id="cfgChavePix" placeholder="00000000000000" />
             </div>
             <div class="field">
               <label>Nome do recebedor Pix (até 25 letras)</label>
@@ -860,16 +860,16 @@
     let parcelas = [];
     let agendamentosGalpao = [];
     let configLoja = {
-      nome_loja: "JS ARAÚJO LTDA",
+      nome_loja: "nome",
       logo_base64: "",
       qrcode_base64: "",
-      chave_pix: "50925272000170",
-      recebedor_pix: "JS ARAUJO LTDA",
+      chave_pix: "00000000000000",
+      recebedor_pix: "nome",
       cidade_pix: "COARI"
     };
     let filtroAtual = "TODAS";
     let filtroRota = "ATRASADAS";
-    let pixAtualDados = { brcode: "", chave: "50925272000170", valor: 0, nome: "", telefone: "", venc: "", parcelaId: null };
+    let pixAtualDados = { brcode: "", chave: "00000000000000", valor: 0, nome: "", telefone: "", venc: "", parcelaId: null };
 
     const fmtBRL = (v) => Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
     const fmtData = (iso) => iso ? String(iso).slice(0, 10).split("-").reverse().join("/") : "-";
@@ -944,9 +944,9 @@
     }
 
     function preencherFormConfigLoja() {
-      document.getElementById("cfgNomeLoja").value = configLoja.nome_loja || "JS ARAÚJO LTDA";
-      document.getElementById("cfgChavePix").value = configLoja.chave_pix || "50925272000170";
-      document.getElementById("cfgRecebedorPix").value = configLoja.recebedor_pix || "JS ARAUJO LTDA";
+      document.getElementById("cfgNomeLoja").value = configLoja.nome_loja || "nome";
+      document.getElementById("cfgChavePix").value = configLoja.chave_pix || "00000000000000";
+      document.getElementById("cfgRecebedorPix").value = configLoja.recebedor_pix || "nome";
       document.getElementById("cfgCidadePix").value = configLoja.cidade_pix || "COARI";
       aplicarVisualLoja();
     }
@@ -1090,7 +1090,7 @@
     }
 
     async function abrirPixParcela(parcelaId, nome, telefone, valor, venc, numParc, totParc) {
-      const chaveAtiva = configLoja.chave_pix || "50925272000170";
+      const chaveAtiva = configLoja.chave_pix || "00000000000000";
       try {
         const dadosPix = await apiFetch(`/pix/payload?valor=${encodeURIComponent(Number(valor).toFixed(2))}&txid=P${parcelaId}`);
         pixAtualDados = {
@@ -1132,7 +1132,7 @@
     }
 
     async function copiarChavePixAtual() {
-      const chave = pixAtualDados.chave || configLoja.chave_pix || "50925272000170";
+      const chave = pixAtualDados.chave || configLoja.chave_pix || "00000000000000";
       try {
         await navigator.clipboard.writeText(chave);
         alert(`Chave Pix (${chave}) copiada!`);
@@ -1153,7 +1153,7 @@
             const resp = await apiFetch(`/pix/payload?valor=${encodeURIComponent(Number(valor).toFixed(2))}&txid=P${parcelaId || 1}`).catch(() => null);
             brcode = resp?.brcode || "";
           }
-          const chaveAtiva = configLoja.chave_pix || "50925272000170";
+          const chaveAtiva = configLoja.chave_pix || "00000000000000";
           const linhas = [
             `Olá ${nome}, lembrete da parcela no valor de ${fmtBRL(valor)} com vencimento em ${fmtData(venc)} (${configLoja.nome_loja || "JS ARAÚJO LTDA"}).`,
             `Chave Pix: ${chaveAtiva}`
@@ -1537,7 +1537,7 @@
         }).join("");
 
         const nomeLoja = configLoja.nome_loja || "JS ARAÚJO LTDA";
-        const chaveAtiva = configLoja.chave_pix || "50925272000170";
+        const chaveAtiva = configLoja.chave_pix || "00000000000000";
         const recebedor = configLoja.recebedor_pix || "JS ARAUJO LTDA";
         const logoHtml = configLoja.logo_base64
           ? `<img src="${configLoja.logo_base64}" alt="Logo" class="extrato-logo" />`

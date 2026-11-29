@@ -104,7 +104,7 @@ def init_db():
             nome_loja TEXT NOT NULL DEFAULT 'JS ARAÚJO LTDA',
             logo_base64 TEXT DEFAULT '',
             qrcode_base64 TEXT DEFAULT '',
-            chave_pix TEXT DEFAULT '50925272000170',
+            chave_pix TEXT DEFAULT '00000000000000',
             recebedor_pix TEXT DEFAULT 'JS ARAUJO LTDA',
             cidade_pix TEXT DEFAULT 'COARI',
             atualizado_em DATETIME DEFAULT CURRENT_TIMESTAMP
@@ -114,7 +114,7 @@ def init_db():
             id, nome_loja, logo_base64, qrcode_base64, chave_pix, recebedor_pix, cidade_pix
         )
         VALUES (
-            1, 'JS ARAÚJO LTDA', '', '', '50925272000170', 'JS ARAUJO LTDA', 'COARI'
+            1, 'JS ARAÚJO LTDA', '', '', '00000000000000', 'JS ARAUJO LTDA', 'COARI'
         );
         """)
 
@@ -124,7 +124,7 @@ def init_db():
 
         conn.execute("""
             UPDATE config_loja
-            SET chave_pix = CASE WHEN COALESCE(chave_pix, '') = '' THEN '50925272000170' ELSE chave_pix END,
+            SET chave_pix = CASE WHEN COALESCE(chave_pix, '') = '' THEN '00000000000000' ELSE chave_pix END,
                 nome_loja = CASE WHEN COALESCE(nome_loja, '') = '' THEN 'JS ARAÚJO LTDA' ELSE nome_loja END
             WHERE id = 1
         """)
@@ -247,7 +247,7 @@ class ConfigLojaIn(BaseModel):
     nome_loja: str = Field(..., min_length=1)
     logo_base64: Optional[str] = ""
     qrcode_base64: Optional[str] = ""
-    chave_pix: Optional[str] = "50925272000170"
+    chave_pix: Optional[str] = "00000000000000"
     recebedor_pix: Optional[str] = "JS ARAUJO LTDA"
     cidade_pix: Optional[str] = "COARI"
 

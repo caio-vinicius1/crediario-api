@@ -1,4 +1,4 @@
-# CrediarioJS — Sistema de Gestão de Vendas e Crediário
+ # CrediarioJS — Sistema de Gestão de Vendas e Crediário
 
 Aplicação desktop/web local desenvolvida para automatizar o controle de vendas, clientes, parcelas de crediário e cobranças via PIX de lojas de varejo. O projeto foi construído combinando engenharia de requisitos reais do comércio com **vibe coding** (desenvolvimento ágil assistido por IA), substituindo planilhas e cadernos manuais por uma interface rápida, com banco de dados local e geração automática de QR Code / payload PIX (BR Code).
 

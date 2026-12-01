@@ -305,6 +305,23 @@
     .modal h2 { font-size: 1.15rem; margin-bottom: 14px; }
     .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 
+    .login-backdrop {
+      position: fixed; inset: 0; background: var(--navy); z-index: 1000;
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    .login-box {
+      background: #fff; border-radius: 14px; padding: 28px 26px; width: 100%; max-width: 380px;
+      text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.35);
+    }
+    .login-box h2 { margin: 8px 0 6px; font-size: 1.25rem; }
+    .login-box p { margin-bottom: 14px; }
+    .login-box input {
+      width: 100%; padding: 11px 12px; border: 1px solid var(--border); border-radius: 8px;
+      font-size: 1rem; margin-bottom: 10px;
+    }
+    .login-box .btn-primary { width: 100%; padding: 11px; font-size: 1rem; }
+    .login-logo { max-width: 150px; max-height: 90px; object-fit: contain; }
+    .login-erro { color: var(--danger); font-size: 0.88rem; min-height: 1.1em; margin-bottom: 8px; }
     .hidden { display: none !important; }
     .muted { color: var(--muted); font-size: 0.82rem; }
 
@@ -370,6 +387,156 @@
       .extrato-qr-texto { font-size: 0.75rem !important; line-height: 1.25 !important; }
       .no-print { display: none !important; }
     }
+    /* ===== Visual moderno + alertas ===== */
+    body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: linear-gradient(180deg,#eef2ff 0,#f1f5f9 220px); }
+    * { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    .sidebar { background: linear-gradient(180deg,#0b1224 0,#1e293b 100%); box-shadow: 4px 0 24px rgba(15,23,42,.18); }
+    .brand-logo { background:#fff; border-radius:14px; padding:4px; box-shadow:0 4px 14px rgba(0,0,0,.25); }
+    .nav button { border-radius: 10px; border-left: 3px solid transparent; transition: all .15s; }
+    .nav button:hover { background: rgba(255,255,255,.07); }
+    .nav button.active { background: rgba(59,130,246,.18); border-left-color:#60a5fa; color:#fff; }
+    .page-header h1 { font-size: 1.7rem; font-weight: 700; letter-spacing: -.02em; }
+    .card, .kpi { border-radius: 16px; border: 1px solid #e8edf5; box-shadow: 0 6px 24px rgba(15,23,42,.06); }
+    .kpi { transition: transform .15s, box-shadow .15s; }
+    .kpi.click { cursor:pointer; } .kpi.click:hover { transform: translateY(-2px); box-shadow: 0 10px 28px rgba(15,23,42,.12); }
+    th { text-transform: uppercase; font-size: .72rem; letter-spacing: .05em; color:#64748b; }
+    tbody tr { transition: background .12s; } tbody tr:hover { background:#f8fafc; }
+    .chip { border-radius: 999px; transition: all .15s; }
+    .chip.active { background: linear-gradient(135deg,#2563eb,#4f46e5); color:#fff; border-color:transparent; box-shadow:0 4px 12px rgba(37,99,235,.35); }
+    .btn { border-radius: 10px; transition: transform .1s, filter .15s; } .btn:hover { filter: brightness(.96); } .btn:active { transform: scale(.97); }
+    .btn-primary { background: linear-gradient(135deg,#2563eb,#4f46e5); }
+    .badge { border-radius: 999px; font-weight: 600; }
+    section[id^="tab-"]:not(.hidden) { animation: aparecer .25s ease; }
+    @keyframes aparecer { from { opacity:0; transform: translateY(6px);} to { opacity:1; transform:none; } }
+    .kpi .value.bad { color: var(--danger); }
+    #toasts { position: fixed; top: 16px; right: 76px; z-index: 2000; display:flex; flex-direction:column; gap:10px; max-width: 380px; }
+    .toast { background:#fff; border-left:5px solid var(--primary); border-radius:12px; padding:12px 14px; box-shadow:0 12px 32px rgba(15,23,42,.22); font-size:.92rem; white-space:pre-line; animation: entrar .25s ease; }
+    .toast.ok { border-left-color: var(--success); } .toast.erro { border-left-color: var(--danger); } .toast.aviso { border-left-color: var(--warning); }
+    @keyframes entrar { from { opacity:0; transform: translateX(30px);} to { opacity:1; transform:none; } }
+    .sino { position: fixed; top: 14px; right: 18px; z-index: 900; width: 46px; height: 46px; border-radius: 50%; border: 0; background:#fff; cursor:pointer; font-size: 1.25rem; box-shadow:0 6px 20px rgba(15,23,42,.18); }
+    .sino:hover { transform: scale(1.06); }
+    .sino-badge { position:absolute; top:-4px; right:-4px; background: var(--danger); color:#fff; border-radius:999px; font-size:.7rem; font-weight:700; min-width:20px; height:20px; display:flex; align-items:center; justify-content:center; padding:0 5px; }
+    .sino.tem { animation: balancar 1.6s ease 2; }
+    @keyframes balancar { 0%,100%{transform:rotate(0)} 20%{transform:rotate(14deg)} 40%{transform:rotate(-12deg)} 60%{transform:rotate(8deg)} 80%{transform:rotate(-6deg)} }
+    .painel-alertas { position: fixed; top: 68px; right: 18px; z-index: 900; width: 360px; max-width: calc(100vw - 36px); max-height: 70vh; overflow:auto; background:#fff; border-radius:16px; box-shadow:0 18px 50px rgba(15,23,42,.28); padding:14px; }
+    .painel-alertas h3 { font-size:1rem; margin-bottom:10px; }
+    .alerta { display:flex; gap:10px; align-items:flex-start; padding:10px; border-radius:12px; margin-bottom:8px; cursor:pointer; border:1px solid #eef2f7; }
+    .alerta:hover { background:#f8fafc; } .alerta .ic { font-size:1.2rem; }
+    .alerta.danger { background:#fef2f2; border-color:#fecaca; } .alerta.warn { background:#fffbeb; border-color:#fde68a; } .alerta.info { background:#eff6ff; border-color:#bfdbfe; } .alerta.ok { background:#f0fdf4; border-color:#bbf7d0; cursor:default; }
+    .alerta b { display:block; font-size:.92rem; } .alerta span { font-size:.82rem; color:#475569; }
+    @media print { .sino, #toasts, .painel-alertas { display:none !important; } }
+    /* ===== Tema nas cores da logo: vermelho + azul ===== */
+    :root { --navy:#0a2a6b; --navy-light:#123b8f; --primary:#0f4fb8; --primary-hover:#0b3f94; --red:#e4141b; --red-dark:#b30d14; --bg:#f3f6fc; }
+    body { background: radial-gradient(1200px 400px at 85% -10%, rgba(228,20,27,.10), transparent 60%), radial-gradient(900px 400px at 0% 0%, rgba(15,79,184,.10), transparent 60%), #f3f6fc; }
+    .sidebar { background: linear-gradient(180deg,#0a2a6b 0%,#0c3585 55%,#0a2a6b 100%); border-right: 4px solid var(--red); }
+    .brand-box { background:#fff; border-radius:18px; padding:12px; box-shadow:0 8px 24px rgba(0,0,0,.28); }
+    .brand-box .brand { color:#0a2a6b; font-weight:800; letter-spacing:.02em; }
+    .brand-logo { box-shadow:none; background:transparent; }
+    .nav button { color:#dbe7ff; font-weight:600; }
+    .nav button::before { margin-right:10px; }
+    .nav button.active { background: linear-gradient(90deg,var(--red),#c20f17); border-left-color:#fff; color:#fff; box-shadow:0 6px 16px rgba(228,20,27,.45); }
+    .btn-outline-light { border-radius:10px; border-color:rgba(255,255,255,.35); color:#fff; }
+    .btn-outline-light:hover { background: rgba(255,255,255,.14); }
+    .page-header { position:relative; overflow:hidden; color:#fff; padding:24px 190px 24px 28px; border-radius:20px; margin-bottom:22px;
+      background: linear-gradient(115deg,#d6101a 0%,#9c1747 42%,#0f4fb8 100%); box-shadow:0 14px 34px rgba(15,79,184,.28); }
+    .page-header h1 { color:#fff; font-size:1.9rem; text-shadow:0 2px 10px rgba(0,0,0,.25); }
+    .page-header p { color:rgba(255,255,255,.88); }
+    .page-header::before { content:""; position:absolute; right:-60px; top:-70px; width:240px; height:240px; border-radius:50%; background:rgba(255,255,255,.10); }
+    .page-header::after { content:""; position:absolute; right:84px; top:50%; transform:translateY(-50%); width:120px; height:80px; border-radius:16px;
+      background: #fff var(--logo-url, none) no-repeat center/contain; background-origin: content-box; padding:8px; box-shadow:0 8px 22px rgba(0,0,0,.30); }
+    .card, .kpi { border:1px solid #e3eaf7; border-radius:18px; }
+    .kpi { border-top:4px solid var(--primary); } .kpi:nth-child(odd) { border-top-color: var(--red); }
+    .kpi .value { font-weight:800; }
+    th { background:#eef3ff; color:#0a2a6b; } th:first-child { border-radius:10px 0 0 10px; } th:last-child { border-radius:0 10px 10px 0; }
+    tbody tr:hover { background:#f5f8ff; }
+    .chip { border-color:#cfdcf5; color:#0a2a6b; font-weight:600; background:#fff; }
+    .chip:hover { border-color:var(--primary); }
+    .chip.active { background: linear-gradient(135deg,#0f4fb8,#0a3a94); box-shadow:0 6px 16px rgba(15,79,184,.4); }
+    .btn-primary { background: linear-gradient(135deg,#e4141b,#b30d14); box-shadow:0 6px 16px rgba(228,20,27,.32); }
+    .btn-pay { background: linear-gradient(135deg,#16a34a,#12803a); color:#fff; }
+    input:focus, select:focus, textarea:focus { outline:none; border-color:var(--primary) !important; box-shadow:0 0 0 3px rgba(15,79,184,.18); }
+    .sino { background:#fff; color:#0a2a6b; box-shadow:0 8px 22px rgba(10,42,107,.35); }
+    .login-backdrop { background: radial-gradient(800px 500px at 15% 10%, rgba(255,255,255,.12), transparent 60%), linear-gradient(135deg,#c8101b 0%,#7a1650 45%,#0a3a94 100%); }
+    .login-box { border-radius:24px; padding:34px 30px; box-shadow:0 30px 70px rgba(0,0,0,.45); animation: aparecer .5s ease; }
+    .login-box h2 { color:#0a2a6b; font-weight:800; font-size:1.4rem; }
+    .login-logo { max-width:210px; max-height:130px; margin-bottom:6px; filter: drop-shadow(0 6px 10px rgba(0,0,0,.2)); }
+    .login-box input { border:2px solid #dbe4f6; border-radius:12px; padding:13px 14px; }
+    .login-box .btn-primary { border-radius:12px; padding:13px; font-weight:700; letter-spacing:.02em; }
+    ::-webkit-scrollbar { width:10px; height:10px; } ::-webkit-scrollbar-thumb { background:#b7c6e6; border-radius:10px; } ::-webkit-scrollbar-thumb:hover { background:#0f4fb8; }
+    /* ===== Acabamento corporativo (sóbrio) ===== */
+    :root { --navy:#0b2a63; --primary:#1553b6; --primary-hover:#103f8c; --red:#d71920; --bg:#f4f6fa; --border:#dde3ee; }
+    body { background:#f4f6fa; }
+    .sidebar { background:#0b2a63; border-right:0; box-shadow:none; }
+    .brand-box { background:#fff; border-radius:6px; box-shadow:none; padding:12px 14px; }
+    .brand-box .brand { font-size:.95rem; color:#0b2a63; letter-spacing:0; }
+    .nav button { display:flex; align-items:center; border-radius:0; border-left:3px solid transparent; font-weight:500; color:#c9d6f0; background:transparent; box-shadow:none; transition:background .12s; }
+    .nav button:hover { background:rgba(255,255,255,.06); color:#fff; }
+    .nav button.active { background:rgba(255,255,255,.10); border-left-color:var(--red); color:#fff; box-shadow:none; }
+    .nav button::before { content:""; flex:0 0 18px; width:18px; height:18px; margin-right:12px; background:currentColor; -webkit-mask-repeat:no-repeat; mask-repeat:no-repeat; -webkit-mask-position:center; mask-position:center; -webkit-mask-size:contain; mask-size:contain; }
+    .nav button[data-tab="vencimentos"]::before { content:""; -webkit-mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='4' width='18' height='18' rx='2'/><path d='M16 2v4M8 2v4M3 10h18'/></svg>"); mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><rect x='3' y='4' width='18' height='18' rx='2'/><path d='M16 2v4M8 2v4M3 10h18'/></svg>"); }
+    .nav button[data-tab="cobranca-externa"]::before { content:""; -webkit-mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0118 0z'/><circle cx='12' cy='10' r='3'/></svg>"); mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0118 0z'/><circle cx='12' cy='10' r='3'/></svg>"); }
+    .nav button[data-tab="clientes"]::before { content:""; -webkit-mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2'/><circle cx='9' cy='7' r='4'/><path d='M23 21v-2a4 4 0 00-3-3.9M16 3.1a4 4 0 010 7.8'/></svg>"); mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2'/><circle cx='9' cy='7' r='4'/><path d='M23 21v-2a4 4 0 00-3-3.9M16 3.1a4 4 0 010 7.8'/></svg>"); }
+    .nav button[data-tab="nova-venda"]::before { content:""; -webkit-mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><circle cx='9' cy='21' r='1'/><circle cx='20' cy='21' r='1'/><path d='M1 1h4l2.7 13.4a2 2 0 002 1.6h9.7a2 2 0 002-1.6L23 6H6'/></svg>"); mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><circle cx='9' cy='21' r='1'/><circle cx='20' cy='21' r='1'/><path d='M1 1h4l2.7 13.4a2 2 0 002 1.6h9.7a2 2 0 002-1.6L23 6H6'/></svg>"); }
+    .nav button[data-tab="galpao"]::before { content:""; -webkit-mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M21 16V8l-9-5-9 5v8l9 5 9-5z'/><path d='M3.3 7L12 12l8.7-5M12 22V12'/></svg>"); mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M21 16V8l-9-5-9 5v8l9 5 9-5z'/><path d='M3.3 7L12 12l8.7-5M12 22V12'/></svg>"); }
+    .nav button[data-tab="relatorios"]::before { content:""; -webkit-mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M12 20V10M18 20V4M6 20v-4'/></svg>"); mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M12 20V10M18 20V4M6 20v-4'/></svg>"); }
+    .nav button[data-tab="configuracoes"]::before { content:""; -webkit-mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6'/></svg>"); mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6'/></svg>"); }
+    .btn-outline-light { border-radius:6px; border:1px solid rgba(255,255,255,.28); font-weight:500; background:transparent; }
+    .page-header { background:#0b2a63; color:#fff; padding:18px 190px 18px 24px; border-radius:8px; border-left:4px solid var(--red); box-shadow:none; margin-bottom:18px; }
+    .page-header h1 { color:#fff; font-size:1.45rem; font-weight:700; letter-spacing:0; text-shadow:none; }
+    .page-header p { color:#c9d6f0; }
+    .page-header::before { display:none; }
+    .page-header::after { right:84px; width:96px; height:52px; border-radius:6px; box-shadow:none; padding:6px; }
+    .card, .kpi { border-radius:8px; border:1px solid var(--border); box-shadow:0 1px 2px rgba(11,42,99,.06); }
+    .kpi { border-left:3px solid var(--primary); } .kpi:nth-child(odd) { border-left-color:var(--red); border-top-color:var(--border); }
+    .kpi { border-top:1px solid var(--border); } .kpi.click:hover { transform:none; box-shadow:0 2px 8px rgba(11,42,99,.14); }
+    .kpi .value { font-weight:700; }
+    th { background:#f0f3f9; color:#41506b; border-radius:0 !important; }
+    .chip { border-radius:6px; font-weight:500; } .chip.active { background:#0b2a63; color:#fff; box-shadow:none; }
+    .btn { border-radius:6px; box-shadow:none; } .btn:hover { filter:none; } .btn:active { transform:none; }
+    .btn-primary { background:#1553b6; box-shadow:none; } .btn-primary:hover { background:#103f8c; }
+    section[id^="tab-"]:not(.hidden) { animation:none; }
+    .toast { border-radius:6px; box-shadow:0 4px 16px rgba(11,42,99,.22); }
+    .sino { width:42px; height:42px; border-radius:8px; border:1px solid var(--border); box-shadow:0 1px 4px rgba(0,0,0,.18); color:#0b2a63; display:flex; align-items:center; justify-content:center; padding:0; }
+    .sino:hover { transform:none; background:#f0f3f9; } .sino.tem { animation:none; } .sino svg { width:20px; height:20px; }
+    .painel-alertas { border-radius:8px; box-shadow:0 8px 28px rgba(11,42,99,.25); }
+    .alerta { background:#fff; border:1px solid var(--border); border-left-width:4px; border-radius:6px; } .alerta .ic { display:none; }
+    .alerta.danger { border-left-color:var(--red); background:#fff; } .alerta.warn { border-left-color:#d97706; background:#fff; }
+    .alerta.info { border-left-color:var(--primary); background:#fff; } .alerta.ok { border-left-color:#16a34a; background:#fff; }
+    .login-backdrop { background:linear-gradient(160deg,#0b2a63 0%,#0e3b8c 100%); overflow:hidden; }
+    .login-box { position:relative; z-index:2; border-radius:10px; padding:32px 30px; border-top:4px solid var(--red); box-shadow:0 20px 50px rgba(0,0,0,.35); animation:none; }
+    .login-box h2 { font-size:1.2rem; color:#0b2a63; } .login-logo { filter:none; }
+    .login-box input { border:1px solid #cdd6e6; border-radius:6px; padding:12px; }
+    .login-box .btn-primary { border-radius:6px; font-weight:600; letter-spacing:0; }
+    .login-progress { height:4px; background:#e3e9f5; border-radius:4px; overflow:hidden; margin-top:14px; }
+    .login-progress i { display:block; height:100%; width:0; background:linear-gradient(90deg,#d71920,#1553b6); transition:width .45s ease; }
+    .login-status { font-size:.85rem; color:#5b6b86; margin-top:8px; min-height:1.1em; }
+    .login-anim { position:absolute; inset:0; pointer-events:none; }
+    .eletro { position:absolute; fill:none; stroke:#fff; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; opacity:.14; animation:flutuar 16s ease-in-out infinite; }
+    @keyframes flutuar { 0%,100% { transform:translateY(0) rotate(-3deg); } 50% { transform:translateY(-26px) rotate(4deg); } }
+    @media (prefers-reduced-motion: reduce) { .eletro { animation:none; } }
+    /* ===== Desempenho do login ===== */
+    .login-anim { contain: strict; }
+    .eletro { will-change: transform; animation: flutuar 24s linear infinite; }
+    @keyframes flutuar { 0%,100% { transform: translate3d(0,0,0); } 50% { transform: translate3d(0,-22px,0); } }
+    .login-box { box-shadow: 0 0 0 1px rgba(255,255,255,.25); }
+    .login-backdrop.pausado .eletro, .login-backdrop.sem-anim .eletro { animation-play-state: paused; }
+    .login-backdrop.sem-anim .login-anim { display: none; }
+    /* ===== Menu lateral recolhido: abre ao passar o mouse, fecha ao sair ===== */
+    body { padding-left: 68px; }
+    .sidebar { position: fixed; left: 0; top: 0; bottom: 0; z-index: 950; width: 68px; padding: 20px 10px; overflow-x: hidden; overflow-y: auto;
+      white-space: nowrap; scrollbar-width: none; transition: width .18s ease .15s, padding .18s ease .15s; }
+    .sidebar::-webkit-scrollbar { display: none; }
+    .sidebar:hover { width: 264px; padding: 20px 16px; transition-delay: 0s; box-shadow: 8px 0 28px rgba(11,42,99,.35); }
+    .sidebar .brand, .sidebar .api-status span:not(.dot), .sidebar-footer { transition: opacity .15s; }
+    .sidebar:not(:hover) .brand, .sidebar:not(:hover) .api-status span:not(.dot) { opacity: 0; width: 0; overflow: hidden; }
+    .sidebar:not(:hover) .brand-box { justify-content: center; padding: 6px; }
+    .sidebar:not(:hover) .brand-logo { width: 38px; height: 38px; object-fit: contain; }
+    .sidebar:not(:hover) .api-status { justify-content: center; }
+    .sidebar:not(:hover) .nav button { font-size: 0; justify-content: center; padding: 12px 0; }
+    .sidebar:not(:hover) .nav button::before { margin-right: 0; }
+    .sidebar:not(:hover) .sidebar-footer { opacity: 0; pointer-events: none; }
+    @media (max-width: 768px) { body { padding-left: 0; } .sidebar { position: static; width: 100%; } }
+    @media print { body { padding-left: 0 !important; } .sidebar { display: none !important; } }
   </style>
 </head>
 <body>
@@ -395,12 +562,14 @@
     </nav>
 
     <div class="sidebar-footer">
-      <button class="btn-outline-light" onclick="exportarBackup()">Exportar Backup (.json)</button>
+      <button class="btn-outline-light" onclick="baixarBackup()">Exportar Backup (.db)</button>
       <label class="btn-outline-light">
-        Importar Backup (.json)
-        <input type="file" id="inputImportBackup" accept=".json" class="hidden" onchange="importarBackup(event)" />
+        Restaurar Backup (.db / .json)
+        <input type="file" id="inputImportBackup" accept=".db,.json" class="hidden" onchange="restaurarBackup(event)" />
       </label>
       <button class="btn-outline-light" onclick="carregarTudo()">Atualizar Dados</button>
+      <button class="btn-outline-light" onclick="sairDoSistema()">Trocar usuário / Bloquear</button>
+      <button class="btn-outline-light" onclick="encerrarSistema()">Sair do programa</button>
     </div>
   </aside>
 
@@ -411,6 +580,7 @@
         <h1>Vencimentos e Parcelas</h1>
         <p>Acompanhe parcelas atrasadas, cobranças e registre pagamentos no banco de dados.</p>
       </div>
+      <div class="kpi-grid" id="resumoVenc"></div>
 
       <div class="card">
         <div class="toolbar">
@@ -738,7 +908,7 @@
             </div>
             <div class="field">
               <label>Chave Pix (CPF, CNPJ, telefone, e-mail ou aleatória)</label>
-              <input type="text" id="cfgChavePix" placeholder="00000000000000" />
+              <input type="text" id="cfgChavePix" placeholder="50925272000170" />
             </div>
             <div class="field">
               <label>Nome do recebedor Pix (até 25 letras)</label>
@@ -770,7 +940,38 @@
             </div>
           </div>
 
+          <div class="grid-2">
+            <div class="field">
+              <label>Multa por atraso (%)</label>
+              <input type="number" step="0.01" min="0" max="100" id="cfgMulta" />
+            </div>
+            <div class="field">
+              <label>Juros por mês de atraso (%) — calculado por dia</label>
+              <input type="number" step="0.01" min="0" max="100" id="cfgJuros" />
+            </div>
+          </div>
+          <div class="muted" style="margin:-4px 0 12px;">Para não cobrar juros e multa automáticos, deixe 0 nos dois campos.</div>
+
+          <div class="field">
+            <label>Pasta extra de backup (pendrive ou pasta da nuvem). Ex.: E:\Backup</label>
+            <input type="text" id="cfgPastaBackup" placeholder="E:\Backup" />
+          </div>
+          <div class="muted" id="backupStatus" style="margin-bottom:10px;"></div>
+          <button type="button" class="btn btn-edit" onclick="fazerBackupAgora()" style="margin-bottom:14px;">Fazer backup agora</button>
+          <br>
           <button type="submit" class="btn btn-primary" style="margin-top:8px;">Salvar Configurações</button>
+        </form>
+      </div>
+
+      <div class="card" style="margin-top:16px;">
+        <h2 style="font-size:1.05rem; margin-bottom:12px;">Senha de acesso</h2>
+        <form id="formSenha">
+          <div class="grid-2">
+            <div class="field"><label>Senha atual</label><input type="password" id="senhaAtual" required /></div>
+            <div class="field"><label>Nova senha (mínimo 4 caracteres)</label><input type="password" id="senhaNova" minlength="4" required /></div>
+            <div class="field"><label>Repita a nova senha</label><input type="password" id="senhaNova2" minlength="4" required /></div>
+          </div>
+          <button type="submit" class="btn btn-primary">Alterar senha</button>
         </form>
       </div>
     </section>
@@ -801,13 +1002,14 @@
       <h2>Registrar Pagamento</h2>
       <form id="formPagamento">
         <input type="hidden" id="pagParcelaId" />
-        <p class="muted" id="pagInfo" style="margin-bottom:12px;"></p>
+        <p class="muted" id="pagInfo" style="margin-bottom:6px;"></p>
+        <p class="muted" id="pagEncargosInfo" style="margin-bottom:12px; color:#92400e;"></p>
         <div class="field">
           <label>Valor pago (R$) *</label>
           <input type="number" step="0.01" min="0.01" id="pagValor" required />
         </div>
         <div class="field">
-          <label>Juros / Multa (R$)</label>
+          <label>Juros / Multa (R$) — sugerido pelo atraso, pode editar</label>
           <input type="number" step="0.01" min="0" value="0" id="pagJuros" />
         </div>
         <div class="field">
@@ -854,24 +1056,63 @@
     </div>
   </div>
 
+  <div id="toasts"></div>
+  <button class="sino" id="btnSino" title="Alertas" onclick="alternarPainelAlertas()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d='M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 01-3.4 0'/></svg><span class="sino-badge hidden" id="sinoBadge">0</span></button>
+  <div class="painel-alertas hidden" id="painelAlertas"></div>
+
+  <!-- TELA DE LOGIN / CRIAÇÃO DE SENHA -->
+  <div class="login-backdrop hidden" id="telaLogin">
+    <div class="login-anim" aria-hidden="true"><svg class="eletro" viewBox="0 0 64 64" style="left:6%;top:12%;width:110px;height:110px;animation-delay:-0s"><rect x='18' y='6' width='28' height='52' rx='3'/><path d='M18 26h28M24 14v6M24 32v10'/></svg><svg class="eletro" viewBox="0 0 64 64" style="left:20%;top:66%;width:120px;height:120px;animation-delay:-3s"><rect x='6' y='12' width='52' height='34' rx='3'/><path d='M22 54h20M32 46v8'/></svg><svg class="eletro" viewBox="0 0 64 64" style="left:36%;top:8%;width:100px;height:100px;animation-delay:-6s"><rect x='10' y='8' width='44' height='48' rx='4'/><circle cx='32' cy='36' r='13'/><circle cx='32' cy='36' r='6'/><path d='M16 15h8M44 15h4'/></svg><svg class="eletro" viewBox="0 0 64 64" style="left:52%;top:70%;width:110px;height:110px;animation-delay:-2s"><rect x='6' y='14' width='52' height='34' rx='3'/><rect x='12' y='20' width='28' height='22' rx='2'/><path d='M46 22h6M46 30h6M46 38h6'/></svg><svg class="eletro" viewBox="0 0 64 64" style="left:68%;top:14%;width:100px;height:100px;animation-delay:-5s"><circle cx='32' cy='26' r='16'/><path d='M32 26c0-9 7-10 7-4M32 26c8 4 4 11-1 7M32 26c-8 4-11-2-5-6'/><path d='M32 42v14M22 58h20'/></svg><svg class="eletro" viewBox="0 0 64 64" style="left:80%;top:60%;width:130px;height:130px;animation-delay:-8s"><rect x='6' y='14' width='52' height='22' rx='4'/><path d='M12 30h40M16 42c0 6-4 6-4 12M32 42c0 6-4 6-4 12M48 42c0 6-4 6-4 12'/></svg><svg class="eletro" viewBox="0 0 64 64" style="left:90%;top:10%;width:90px;height:90px;animation-delay:-4s"><rect x='18' y='6' width='28' height='52' rx='3'/><path d='M18 26h28M24 14v6M24 32v10'/></svg><svg class="eletro" viewBox="0 0 64 64" style="left:8%;top:72%;width:90px;height:90px;animation-delay:-7s"><rect x='10' y='8' width='44' height='48' rx='4'/><circle cx='32' cy='36' r='13'/><circle cx='32' cy='36' r='6'/><path d='M16 15h8M44 15h4'/></svg><svg class="eletro" viewBox="0 0 64 64" style="left:60%;top:38%;width:80px;height:80px;animation-delay:-9s"><rect x='6' y='12' width='52' height='34' rx='3'/><path d='M22 54h20M32 46v8'/></svg><svg class="eletro" viewBox="0 0 64 64" style="left:30%;top:38%;width:70px;height:70px;animation-delay:-1s"><circle cx='32' cy='26' r='16'/><path d='M32 26c0-9 7-10 7-4M32 26c8 4 4 11-1 7M32 26c-8 4-11-2-5-6'/><path d='M32 42v14M22 58h20'/></svg></div>
+    <div class="login-box">
+      <img id="loginLogo" class="login-logo hidden" alt="Logo" />
+      <h2 id="loginTitulo">Acesso ao sistema</h2>
+      <p class="muted" id="loginTexto"></p>
+      <form id="formLogin">
+        <input type="password" id="loginSenha" placeholder="Senha" autocomplete="current-password" required minlength="4" />
+        <input type="password" id="loginSenha2" placeholder="Repita a senha" class="hidden" autocomplete="new-password" minlength="4" />
+        <div class="login-erro" id="loginErro"></div>
+        <button type="submit" class="btn btn-primary" id="btnLogin">Entrar</button>
+        <div class="login-progress hidden" id="loginProgress"><i></i></div>
+        <div class="login-status" id="loginStatus"></div>
+      </form>
+    </div>
+  </div>
+
   <script>
-    const API_URL = "http://127.0.0.1:8000";
+    const API_URL = window.location.origin;
     let clientes = [];
     let parcelas = [];
     let agendamentosGalpao = [];
     let configLoja = {
-      nome_loja: "nome",
+      nome_loja: "JS ARAÚJO LTDA",
       logo_base64: "",
       qrcode_base64: "",
-      chave_pix: "00000000000000",
-      recebedor_pix: "nome",
+      chave_pix: "50925272000170",
+      recebedor_pix: "JS ARAUJO LTDA",
       cidade_pix: "COARI"
     };
     let filtroAtual = "TODAS";
     let filtroRota = "ATRASADAS";
-    let pixAtualDados = { brcode: "", chave: "00000000000000", valor: 0, nome: "", telefone: "", venc: "", parcelaId: null };
+    let pixAtualDados = { brcode: "", chave: "50925272000170", valor: 0, nome: "", telefone: "", venc: "", parcelaId: null };
 
     const fmtBRL = (v) => Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    const hojeLocal = (offsetDias = 0) => {
+      const d = new Date();
+      d.setDate(d.getDate() + offsetDias);
+      const p2 = (n) => String(n).padStart(2, "0");
+      return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+    };
+    const ESC_MAP = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+    const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (ch) => ESC_MAP[ch]);
+    function abrirExterno(url) {
+      try {
+        if (window.pywebview && window.pywebview.api && window.pywebview.api.abrir_externo) {
+          window.pywebview.api.abrir_externo(url);
+          return;
+        }
+      } catch (e) { /* cai no navegador */ }
+      window.open(url, "_blank");
+    }
     const fmtData = (iso) => iso ? String(iso).slice(0, 10).split("-").reverse().join("/") : "-";
     const fmtDataHoraEmissao = (d = new Date()) => {
       const pad = (n) => String(n).padStart(2, "0");
@@ -907,14 +1148,23 @@
         headers: { "Content-Type": "application/json" },
         ...options
       });
+      if (res.status === 401 && !path.startsWith("/auth/")) {
+        mostrarLogin();
+        const e401 = new Error("Faça login para continuar.");
+        e401.codigo = 401;
+        throw e401;
+      }
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(err.detail || `Erro ${res.status}`);
+        let msg = err.detail;
+        if (Array.isArray(msg)) msg = msg.map(d => d.msg).join("; ");
+        throw new Error(msg || `Erro ${res.status}`);
       }
       return res.json();
     }
 
     function aplicarVisualLoja() {
+      try { document.documentElement.style.setProperty("--logo-url", configLoja.logo_base64 ? `url("${configLoja.logo_base64}")` : "none"); } catch (e) { /* ignora */ }
       const nome = configLoja.nome_loja || "JS ARAÚJO LTDA";
       document.title = `${nome} – Sistema de Gestão`;
       document.getElementById("sidebarNomeLoja").textContent = nome;
@@ -944,21 +1194,55 @@
     }
 
     function preencherFormConfigLoja() {
-      document.getElementById("cfgNomeLoja").value = configLoja.nome_loja || "nome";
-      document.getElementById("cfgChavePix").value = configLoja.chave_pix || "00000000000000";
-      document.getElementById("cfgRecebedorPix").value = configLoja.recebedor_pix || "nome";
+      document.getElementById("cfgNomeLoja").value = configLoja.nome_loja || "JS ARAÚJO LTDA";
+      document.getElementById("cfgChavePix").value = configLoja.chave_pix || "50925272000170";
+      document.getElementById("cfgRecebedorPix").value = configLoja.recebedor_pix || "JS ARAUJO LTDA";
       document.getElementById("cfgCidadePix").value = configLoja.cidade_pix || "COARI";
+      document.getElementById("cfgMulta").value = configLoja.multa_percentual ?? 2;
+      document.getElementById("cfgJuros").value = configLoja.juros_mensal_percentual ?? 1;
+      document.getElementById("cfgPastaBackup").value = configLoja.pasta_backup || "";
       aplicarVisualLoja();
+      carregarStatusBackup();
+    }
+
+    // Reduz imagens grandes (logo de vários MB deixava o sistema lento)
+    function reduzirDataUrl(dataUrl, maxLado) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          const escala = Math.min(1, maxLado / Math.max(img.width, img.height));
+          if (escala >= 1) { resolve(dataUrl); return; }
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.round(img.width * escala);
+          canvas.height = Math.round(img.height * escala);
+          canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL("image/png"));
+        };
+        img.onerror = () => resolve(dataUrl);
+        img.src = dataUrl;
+      });
+    }
+
+    async function otimizarImagensConfig() {
+      const grande = (v) => (v || "").length > 300000;
+      if (!grande(configLoja.logo_base64) && !grande(configLoja.qrcode_base64)) return;
+      try {
+        const novo = { ...configLoja };
+        if (grande(configLoja.logo_base64)) novo.logo_base64 = await reduzirDataUrl(configLoja.logo_base64, 400);
+        if (grande(configLoja.qrcode_base64)) novo.qrcode_base64 = await reduzirDataUrl(configLoja.qrcode_base64, 600);
+        configLoja = await apiFetch("/config/loja", { method: "PUT", body: JSON.stringify(novo) });
+        aplicarVisualLoja();
+      } catch (err) { /* tenta de novo na próxima vez */ }
     }
 
     function lerArquivoImagem(event, tipo) {
       const file = event.target.files[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = () => {
+      reader.onload = async () => {
         const dataUrl = String(reader.result || "");
-        if (tipo === "logo") configLoja.logo_base64 = dataUrl;
-        if (tipo === "qrcode") configLoja.qrcode_base64 = dataUrl;
+        if (tipo === "logo") configLoja.logo_base64 = await reduzirDataUrl(dataUrl, 400);
+        if (tipo === "qrcode") configLoja.qrcode_base64 = await reduzirDataUrl(dataUrl, 600);
         aplicarVisualLoja();
       };
       reader.readAsDataURL(file);
@@ -987,10 +1271,14 @@
             qrcode_base64: configLoja.qrcode_base64 || "",
             chave_pix: document.getElementById("cfgChavePix").value.trim(),
             recebedor_pix: document.getElementById("cfgRecebedorPix").value.trim().toUpperCase(),
-            cidade_pix: document.getElementById("cfgCidadePix").value.trim().toUpperCase()
+            cidade_pix: document.getElementById("cfgCidadePix").value.trim().toUpperCase(),
+            multa_percentual: Number(document.getElementById("cfgMulta").value || 0),
+            juros_mensal_percentual: Number(document.getElementById("cfgJuros").value || 0),
+            pasta_backup: document.getElementById("cfgPastaBackup").value.trim()
           })
         });
         aplicarVisualLoja();
+        carregarStatusBackup();
         alert("Configurações da loja e Pix salvas com sucesso!");
       } catch (err) {
         alert(err.message);
@@ -1010,13 +1298,15 @@
         parcelas = pars;
         if (cfg && cfg.nome_loja) configLoja = cfg;
         aplicarVisualLoja();
+        otimizarImagensConfig();
 
         dot.className = "dot ok";
-        txt.textContent = "Banco SQLite online";
+        txt.textContent = "Banco local";
         renderClientes();
         renderSelectClientes();
         renderParcelas();
         renderCobrancaExterna();
+        atualizarAlertas();
         if (!document.getElementById("tab-galpao").classList.contains("hidden")) {
           carregarGalpao();
         }
@@ -1025,99 +1315,39 @@
         }
       } catch (e) {
         dot.className = "dot err";
-        txt.textContent = "API offline (inicie uvicorn)";
+        txt.textContent = (e && e.codigo === 401) ? "Aguardando login" : "Sistema offline (reabra o programa)";
         console.error(e);
       }
     }
 
-    function gerarImagemQrCodeFallbackDataUrl(texto) {
-      const size = 210;
-      const canvas = document.createElement("canvas");
-      canvas.width = size;
-      canvas.height = size;
-      const ctx = canvas.getContext("2d");
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, size, size);
-
-      const cells = 25;
-      const pad = 14;
-      const cellSize = Math.floor((size - pad * 2) / cells);
-      const matrix = Array.from({ length: cells }, () => Array(cells).fill(false));
-
-      function drawFinder(r0, c0) {
-        for (let r = -1; r <= 7; r++) {
-          for (let c = -1; c <= 7; c++) {
-            const rr = r0 + r, cc = c0 + c;
-            if (rr < 0 || rr >= cells || cc < 0 || cc >= cells) continue;
-            const border = (r === 0 || r === 6 || c === 0 || c === 6) && r >= 0 && r <= 6 && c >= 0 && c <= 6;
-            const center = (r >= 2 && r <= 4 && c >= 2 && c <= 4);
-            matrix[rr][cc] = border || center;
-          }
-        }
-      }
-      drawFinder(0, 0);
-      drawFinder(0, cells - 7);
-      drawFinder(cells - 7, 0);
-
-      let hash = 2166136261;
-      for (let i = 0; i < texto.length; i++) {
-        hash ^= texto.charCodeAt(i);
-        hash = Math.imul(hash, 16777619);
-      }
-
-      for (let r = 0; r < cells; r++) {
-        for (let c = 0; c < cells; c++) {
-          const inFinder =
-            (r < 8 && c < 8) ||
-            (r < 8 && c >= cells - 8) ||
-            (r >= cells - 8 && c < 8);
-          if (!inFinder) {
-            hash = Math.imul(hash ^ (r * 31 + c), 16777619);
-            matrix[r][c] = ((hash >>> 0) % 3) === 0;
-          }
-        }
-      }
-
-      ctx.fillStyle = "#0f172a";
-      for (let r = 0; r < cells; r++) {
-        for (let c = 0; c < cells; c++) {
-          if (matrix[r][c]) {
-            ctx.fillRect(pad + c * cellSize, pad + r * cellSize, cellSize, cellSize);
-          }
-        }
-      }
-      return canvas.toDataURL("image/png");
-    }
-
-    async function abrirPixParcela(parcelaId, nome, telefone, valor, venc, numParc, totParc) {
-      const chaveAtiva = configLoja.chave_pix || "00000000000000";
+    async function abrirPixParcela(parcelaId, valorOverride) {
+      const p = parcelas.find(x => x.id === parcelaId);
+      if (!p) return;
       try {
-        const dadosPix = await apiFetch(`/pix/payload?valor=${encodeURIComponent(Number(valor).toFixed(2))}&txid=P${parcelaId}`);
-        pixAtualDados = {
-          brcode: dadosPix.brcode,
-          chave: chaveAtiva,
-          valor: Number(valor),
-          nome,
-          telefone,
-          venc,
-          parcelaId
-        };
+        const enc = await apiFetch(`/parcelas/${parcelaId}/encargos?data=${hojeLocal()}`);
+        const valor = Number(valorOverride ?? enc.saldo_com_encargos);
+        const dadosPix = await apiFetch(`/pix/payload?valor=${encodeURIComponent(valor.toFixed(2))}&txid=P${parcelaId}`);
+        const chaveAtiva = dadosPix.chave_pix || configLoja.chave_pix || "";
+        pixAtualDados = { brcode: dadosPix.brcode, chave: chaveAtiva, valor, parcelaId };
 
         document.getElementById("pixDescricao").textContent =
-          `${nome} — Parcela ${numParc}/${totParc} (${fmtBRL(valor)}) — Venc. ${fmtData(venc)}`;
-        document.getElementById("pixChaveTexto").textContent = `Chave Pix (CNPJ): ${chaveAtiva}`;
+          `${p.cliente_nome} — Parcela ${p.numero_parcela}/${p.total_parcelas} (${fmtBRL(valor)}) — Venc. ${fmtData(p.vencimento)}` +
+          (enc.total > 0 ? ` — inclui multa e juros de ${enc.dias_atraso} dia(s) de atraso` : "");
+        document.getElementById("pixChaveTexto").textContent = `Chave Pix: ${chaveAtiva}`;
         document.getElementById("pixCopiaColaBox").textContent = dadosPix.brcode;
 
-        const qrSrc = configLoja.qrcode_base64 || dadosPix.qrcode_base64 || gerarImagemQrCodeFallbackDataUrl(dadosPix.brcode);
-        document.getElementById("pixQrImg").src = qrSrc;
+        const qrSrc = dadosPix.qrcode_gerado || configLoja.qrcode_base64 || "";
+        const img = document.getElementById("pixQrImg");
+        img.src = qrSrc;
+        img.classList.toggle("hidden", !qrSrc);
 
         document.getElementById("btnPixWhatsApp").onclick = () => {
-          enviarCobrancaWhatsApp(parcelaId, telefone, nome, valor, venc, dadosPix.brcode);
+          enviarCobrancaWhatsApp(parcelaId, valor, dadosPix.brcode);
         };
 
         abrirModal("modalPix");
       } catch (err) {
-        alert(err.message);
+        if (err.codigo !== 401) alert(err.message);
       }
     }
 
@@ -1132,7 +1362,7 @@
     }
 
     async function copiarChavePixAtual() {
-      const chave = pixAtualDados.chave || configLoja.chave_pix || "00000000000000";
+      const chave = pixAtualDados.chave || configLoja.chave_pix || "50925272000170";
       try {
         await navigator.clipboard.writeText(chave);
         alert(`Chave Pix (${chave}) copiada!`);
@@ -1141,38 +1371,68 @@
       }
     }
 
-    async function enviarCobrancaWhatsApp(parcelaId, telefone, nome, valor, venc, brcodeExtra = "") {
+    async function montarMensagemCobranca(p, valorOverride, brcodeExtra = "") {
+      const enc = await apiFetch(`/parcelas/${p.id}/encargos?data=${hojeLocal()}`);
+      const valor = Number(valorOverride ?? enc.saldo_com_encargos);
+      let brcode = brcodeExtra;
+      if (!brcode) {
+        const resp = await apiFetch(`/pix/payload?valor=${encodeURIComponent(valor.toFixed(2))}&txid=P${p.id}`).catch(() => null);
+        brcode = resp?.brcode || "";
+      }
+      const nomeLoja = configLoja.nome_loja || "JS ARAÚJO LTDA";
+      const linhas = [
+        `Olá ${p.cliente_nome}, lembrete da parcela ${p.numero_parcela}/${p.total_parcelas} no valor de ${fmtBRL(valor)} com vencimento em ${fmtData(p.vencimento)} (${nomeLoja}).`
+      ];
+      if (enc.total > 0) linhas.push(`O valor inclui multa e juros de ${enc.dias_atraso} dia(s) de atraso.`);
+      linhas.push(`Chave Pix: ${configLoja.chave_pix || ""}`);
+      if (brcode) linhas.push(`Pix Copia e Cola: ${brcode}`);
+      return { linhas, valor, nomeLoja };
+    }
+
+    async function enviarCobrancaWhatsApp(parcelaId, valorOverride, brcodeExtra = "") {
+      const p = parcelas.find(x => x.id === parcelaId);
+      if (!p) return;
+      const digits = String(p.cliente_telefone || "").replace(/\D/g, "");
+      if (digits.length < 10) {
+        alert("Este cliente não tem um telefone válido cadastrado. Edite o cliente para corrigir.");
+        return;
+      }
       try {
-        if (parcelaId) {
-          await apiFetch(`/parcelas/${parcelaId}/avisar?canal=WHATSAPP`, { method: "PATCH" });
-        }
-        if (telefone) {
-          const digits = telefone.replace(/\D/g, "");
-          let brcode = brcodeExtra;
-          if (!brcode) {
-            const resp = await apiFetch(`/pix/payload?valor=${encodeURIComponent(Number(valor).toFixed(2))}&txid=P${parcelaId || 1}`).catch(() => null);
-            brcode = resp?.brcode || "";
-          }
-          const chaveAtiva = configLoja.chave_pix || "00000000000000";
-          const linhas = [
-            `Olá ${nome}, lembrete da parcela no valor de ${fmtBRL(valor)} com vencimento em ${fmtData(venc)} (${configLoja.nome_loja || "JS ARAÚJO LTDA"}).`,
-            `Chave Pix: ${chaveAtiva}`
-          ];
-          if (brcode) {
-            linhas.push(`Pix Copia e Cola: ${brcode}`);
-          }
-          window.open(`https://wa.me/55${digits}?text=${encodeURIComponent(linhas.join("\n"))}`, "_blank");
-        }
+        const { linhas } = await montarMensagemCobranca(p, valorOverride, brcodeExtra);
+        const numero = (digits.startsWith("55") && digits.length >= 12) ? digits : `55${digits}`;
+        abrirExterno(`https://wa.me/${numero}?text=${encodeURIComponent(linhas.join("\n"))}`);
+        await apiFetch(`/parcelas/${parcelaId}/avisar?canal=WHATSAPP`, { method: "PATCH" });
         await carregarTudo();
       } catch (err) {
-        alert(err.message);
+        if (err.codigo !== 401) alert(err.message);
+      }
+    }
+
+    async function enviarEmailParcela(parcelaId) {
+      const p = parcelas.find(x => x.id === parcelaId);
+      if (!p) return;
+      if (!p.cliente_email) {
+        alert("Este cliente não tem e-mail cadastrado. Edite o cliente para adicionar o e-mail.");
+        return;
+      }
+      try {
+        const { linhas, nomeLoja } = await montarMensagemCobranca(p);
+        const url = "https://mail.google.com/mail/?view=cm&fs=1" +
+          `&to=${encodeURIComponent(p.cliente_email)}` +
+          `&su=${encodeURIComponent(`Lembrete de parcela - ${nomeLoja}`)}` +
+          `&body=${encodeURIComponent(linhas.join("\n"))}`;
+        abrirExterno(url);
+        await apiFetch(`/parcelas/${parcelaId}/avisar?canal=EMAIL`, { method: "PATCH" });
+        await carregarTudo();
+      } catch (err) {
+        if (err.codigo !== 401) alert(err.message);
       }
     }
 
     function renderSelectClientes() {
       const sel = document.getElementById("vendaCliente");
       sel.innerHTML = clientes.length
-        ? clientes.map(c => `<option value="${c.id}">${c.nome} (${c.telefone})</option>`).join("")
+        ? clientes.map(c => `<option value="${c.id}">${esc(c.nome)} (${esc(c.telefone)})</option>`).join("")
         : `<option value="">Cadastre um cliente primeiro</option>`;
     }
 
@@ -1184,21 +1444,22 @@
       const tbody = document.getElementById("tbodyClientes");
       tbody.innerHTML = filtrados.map(c => `
         <tr>
-          <td data-label="Nome"><strong>${c.nome}</strong></td>
-          <td data-label="CPF">${c.cpf || "-"}</td>
-          <td data-label="Telefone">${c.telefone}</td>
-          <td data-label="Observação / Endereço">${c.observacao || "-"}</td>
+          <td data-label="Nome"><strong>${esc(c.nome)}</strong></td>
+          <td data-label="CPF">${esc(c.cpf || "-")}</td>
+          <td data-label="Telefone">${esc(c.telefone)}</td>
+          <td data-label="Observação / Endereço">${esc(c.observacao || "-")}</td>
           <td data-label="Ações" class="actions">
             <button class="btn btn-edit" onclick="abrirEditarCliente(${c.id})">Editar</button>
             <button class="btn btn-email" onclick="abrirExtrato(${c.id})">Extrato</button>
+            <button class="btn btn-del" onclick="excluirCliente(${c.id})">Excluir</button>
           </td>
         </tr>
       `).join("") || `<tr><td colspan="5" class="muted">Nenhum cliente encontrado.</td></tr>`;
     }
 
     function renderParcelas() {
-      const hoje = new Date().toISOString().slice(0, 10);
-      const em7Dias = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+      const hoje = hojeLocal();
+      const em7Dias = hojeLocal(7);
       const busca = document.getElementById("buscaParcela").value.toLowerCase();
 
       const filtradas = parcelas.filter(p => {
@@ -1220,25 +1481,24 @@
         else if (atrasada) badge = `<span class="badge atrasada">Atrasada</span>`;
 
         const avisoInfo = p.avisado_em
-          ? `<div class="muted">Avisado (${p.canal_aviso}) em ${p.avisado_em.replace("T", " ")}</div>`
+          ? `<div class="muted">Avisado (${esc(p.canal_aviso)}) em ${esc(p.avisado_em.replace("T", " "))}</div>`
           : "";
-        const nomeEsc = (p.cliente_nome || "").replace(/'/g, "\\'");
 
         return `
           <tr>
             <td data-label="Cliente">
-              <strong>${p.cliente_nome}</strong><br>
+              <strong>${esc(p.cliente_nome)}</strong><br>
               <span class="muted">${maskCpf(p.cliente_cpf)}</span>
             </td>
-            <td data-label="Produto">${p.produto}<br><span class="muted">${p.tipo_compra}</span></td>
+            <td data-label="Produto">${esc(p.produto)}<br><span class="muted">${esc(p.tipo_compra)}</span></td>
             <td data-label="Parcela">${p.numero_parcela} de ${p.total_parcelas}</td>
             <td data-label="Vencimento">${fmtData(p.vencimento)}</td>
             <td data-label="Valor"><strong>${fmtBRL(p.valor_original)}</strong></td>
             <td data-label="Situação">${badge}${avisoInfo}</td>
             <td data-label="Ações" class="actions">
-              <button class="btn btn-pix" onclick="abrirPixParcela(${p.id}, '${nomeEsc}', '${p.cliente_telefone || ""}', ${p.valor_original}, '${p.vencimento}', ${p.numero_parcela}, ${p.total_parcelas})">Pix / QR</button>
-              <button class="btn btn-whats" onclick="enviarCobrancaWhatsApp(${p.id}, '${p.cliente_telefone}', '${nomeEsc}', ${p.valor_original}, '${p.vencimento}')">WhatsApp</button>
-              <button class="btn btn-email" onclick="avisarParcela(${p.id}, 'EMAIL')">E-mail</button>
+              <button class="btn btn-pix" onclick="abrirPixParcela(${p.id})">Pix / QR</button>
+              <button class="btn btn-whats" onclick="enviarCobrancaWhatsApp(${p.id})">WhatsApp</button>
+              <button class="btn btn-email" title="Abre o Gmail com a mensagem pronta" onclick="enviarEmailParcela(${p.id})">E-mail</button>
               ${p.status !== "PAGA" ? `<button class="btn btn-pay" onclick="abrirPagamento(${p.id})">Pagar</button>` : ""}
               <button class="btn btn-del" title="Excluir venda" onclick="excluirVenda(${p.venda_id})">Excluir venda</button>
             </td>
@@ -1253,7 +1513,7 @@
 
     // Cobrança Externa (Rota na casa do cliente)
     function obterSaldoParcela(p) {
-      return Math.max(0, Number(p.valor_original || 0) - Number(p.valor_pago || 0));
+      return Math.max(0, Number(p.saldo_total ?? (Number(p.valor_original || 0) - Number(p.valor_pago || 0))));
     }
 
     function calcularDiasAtraso(vencIso, hojeIso) {
@@ -1264,7 +1524,7 @@
     }
 
     function obterListaCobrancaExterna() {
-      const hoje = new Date().toISOString().slice(0, 10);
+      const hoje = hojeLocal();
       const busca = (document.getElementById("buscaRota")?.value || "").toLowerCase().trim();
 
       return parcelas
@@ -1291,7 +1551,7 @@
       const tbody = document.getElementById("tbodyCobrancaExterna");
       if (!tbody) return;
 
-      const hoje = new Date().toISOString().slice(0, 10);
+      const hoje = hojeLocal();
       const lista = obterListaCobrancaExterna();
 
       const totalRestante = lista.reduce((acc, p) => acc + obterSaldoParcela(p), 0);
@@ -1302,7 +1562,6 @@
         const diasAtraso = calcularDiasAtraso(p.vencimento, hoje);
         const endereco = p.cliente_observacao || "Sem endereço/obs. cadastrado";
         const saldo = obterSaldoParcela(p);
-        const nomeEsc = (p.cliente_nome || "").replace(/'/g, "\\'");
 
         const infoAtraso = diasAtraso > 0
           ? `<span class="badge atrasada">${diasAtraso} dia(s) de atraso</span>`
@@ -1311,14 +1570,14 @@
         return `
           <tr>
             <td data-label="Cliente / Telefone">
-              <strong>${p.cliente_nome}</strong><br>
-              <span class="muted">${p.cliente_telefone || "-"}</span>
+              <strong>${esc(p.cliente_nome)}</strong><br>
+              <span class="muted">${esc(p.cliente_telefone || "-")}</span>
             </td>
             <td data-label="Endereço / Referência">
-              <span>${endereco}</span>
+              <span>${esc(endereco)}</span>
             </td>
             <td data-label="Produto / Parcela">
-              ${p.produto}<br>
+              ${esc(p.produto)}<br>
               <span class="muted">Parcela ${p.numero_parcela}/${p.total_parcelas}</span>
             </td>
             <td data-label="Vencimento / Atraso">
@@ -1331,8 +1590,8 @@
             </td>
             <td data-label="Ações na Visita" class="actions">
               <button class="btn btn-pay" onclick="abrirPagamento(${p.id})">Receber</button>
-              <button class="btn btn-pix" onclick="abrirPixParcela(${p.id}, '${nomeEsc}', '${p.cliente_telefone || ""}', ${saldo}, '${p.vencimento}', ${p.numero_parcela}, ${p.total_parcelas})">Pix / QR</button>
-              <button class="btn btn-whats" onclick="enviarCobrancaWhatsApp(${p.id}, '${p.cliente_telefone || ""}', '${nomeEsc}', ${saldo}, '${p.vencimento}')">WhatsApp</button>
+              <button class="btn btn-pix" onclick="abrirPixParcela(${p.id})">Pix / QR</button>
+              <button class="btn btn-whats" onclick="enviarCobrancaWhatsApp(${p.id})">WhatsApp</button>
               <button class="btn btn-edit" onclick="abrirExtrato(${p.cliente_id})">Extrato</button>
             </td>
           </tr>
@@ -1341,7 +1600,7 @@
     }
 
     async function copiarRotaTexto() {
-      const hoje = new Date().toISOString().slice(0, 10);
+      const hoje = hojeLocal();
       const lista = obterListaCobrancaExterna();
       if (!lista.length) {
         alert("Não há cobranças no filtro atual para copiar.");
@@ -1368,8 +1627,12 @@
     function imprimirRota() {
       const area = document.getElementById("areaImpressaoRota");
       if (!area) return;
-      const win = window.open("", "_blank", "width=900,height=650");
-      win.document.write(`
+      const iframe = document.createElement("iframe");
+      iframe.style.cssText = "position:fixed; right:0; bottom:0; width:0; height:0; border:0;";
+      document.body.appendChild(iframe);
+      const doc = iframe.contentWindow.document;
+      doc.open();
+      doc.write(`
         <html>
           <head>
             <title>Rota de Cobrança</title>
@@ -1383,14 +1646,17 @@
             </style>
           </head>
           <body>
-            <h2>Rota de Cobrança Externa — ${configLoja.nome_loja || "JS ARAÚJO LTDA"}</h2>
+            <h2>Rota de Cobrança Externa — ${esc(configLoja.nome_loja || "JS ARAÚJO LTDA")}</h2>
             ${area.innerHTML}
           </body>
         </html>
       `);
-      win.document.close();
-      win.focus();
-      win.print();
+      doc.close();
+      setTimeout(() => {
+        iframe.contentWindow.focus();
+        iframe.contentWindow.print();
+        setTimeout(() => iframe.remove(), 60000);
+      }, 300);
     }
 
     // Galpão / Estoque
@@ -1426,10 +1692,10 @@
             <tr>
               <td data-label="Data">${fmtData(item.data_prevista)}</td>
               <td data-label="Tipo">${tipoLabel}</td>
-              <td data-label="Item"><strong>${item.item}</strong></td>
+              <td data-label="Item"><strong>${esc(item.item)}</strong></td>
               <td data-label="Qtd.">${item.quantidade}</td>
-              <td data-label="Fornecedor / Cliente">${item.referencia || "-"}</td>
-              <td data-label="Observação">${item.observacao || "-"}</td>
+              <td data-label="Fornecedor / Cliente">${esc(item.referencia || "-")}</td>
+              <td data-label="Observação">${esc(item.observacao || "-")}</td>
               <td data-label="Status">${badge}</td>
               <td data-label="Ações" class="actions">
                 ${item.status === "pendente" ? `<button class="btn btn-pay" onclick="alterarStatusGalpao(${item.id}, 'concluido')">Concluir</button>` : ""}
@@ -1439,7 +1705,7 @@
           `;
         }).join("") || `<tr><td colspan="8" class="muted">Nenhum agendamento encontrado.</td></tr>`;
       } catch (err) {
-        tbody.innerHTML = `<tr><td colspan="8" class="muted">${err.message}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" class="muted">${esc(err.message)}</td></tr>`;
       }
     }
 
@@ -1489,7 +1755,7 @@
 
     // Relatório Mensal
     async function carregarRelatorio() {
-      const anoMes = document.getElementById("mesRelatorio").value || new Date().toISOString().slice(0, 7);
+      const anoMes = document.getElementById("mesRelatorio").value || hojeLocal().slice(0, 7);
       try {
         const data = await apiFetch(`/relatorios/mensal?ano_mes=${encodeURIComponent(anoMes)}`);
         document.getElementById("kpiRecebido").textContent = fmtBRL(data.total_recebido);
@@ -1501,8 +1767,8 @@
         const tbody = document.getElementById("tbodyRelatorioClientes");
         tbody.innerHTML = (data.clientes_devedores || []).map(c => `
           <tr>
-            <td data-label="Cliente"><strong>${c.cliente_nome}</strong></td>
-            <td data-label="Telefone">${c.telefone || "-"}</td>
+            <td data-label="Cliente"><strong>${esc(c.cliente_nome)}</strong></td>
+            <td data-label="Telefone">${esc(c.telefone || "-")}</td>
             <td data-label="Saldo em Aberto">${fmtBRL(c.saldo_aberto)}</td>
             <td data-label="Valor Atrasado"><strong style="color:var(--danger);">${fmtBRL(c.valor_atrasado)}</strong></td>
             <td data-label="Extrato"><button class="btn btn-email" onclick="abrirExtrato(${c.cliente_id})">Ver Extrato</button></td>
@@ -1513,21 +1779,22 @@
       }
     }
 
-    // Extrato no layout da captura de tela (uma folha, sem saldo em aberto)
+    // Extrato imprimível (uma folha) com QR Code Pix real
     async function abrirExtrato(clienteId) {
       try {
         const data = await apiFetch(`/clientes/${clienteId}/extrato`);
+        const pixChave = await apiFetch("/pix/payload").catch(() => null);
         const cli = data.cliente;
         const pars = data.parcelas || [];
-        const hoje = new Date().toISOString().slice(0, 10);
+        const hoje = hojeLocal();
 
         const linhas = pars.map(p => {
           const sit = p.status === "PAGA"
             ? `Paga (${fmtData(p.data_pagamento)})`
-            : (p.vencimento < hoje ? "Atrasada" : "Em aberto");
+            : (p.vencimento < hoje ? "Atrasada" : (p.status === "PARCIAL" ? "Parcial" : "Em aberto"));
           return `
             <tr>
-              <td>${p.produto}</td>
+              <td>${esc(p.produto)}</td>
               <td>${p.numero_parcela}/${p.total_parcelas}</td>
               <td>${fmtData(p.vencimento)}</td>
               <td>${fmtBRL(p.valor_original)}</td>
@@ -1537,17 +1804,18 @@
         }).join("");
 
         const nomeLoja = configLoja.nome_loja || "JS ARAÚJO LTDA";
-        const chaveAtiva = configLoja.chave_pix || "00000000000000";
-        const recebedor = configLoja.recebedor_pix || "JS ARAUJO LTDA";
+        const chaveAtiva = configLoja.chave_pix || "";
+        const recebedor = configLoja.recebedor_pix || "";
         const logoHtml = configLoja.logo_base64
           ? `<img src="${configLoja.logo_base64}" alt="Logo" class="extrato-logo" />`
           : "";
-        const qrHtml = configLoja.qrcode_base64
+        const qrSrc = (pixChave && pixChave.qrcode_gerado) || configLoja.qrcode_base64 || "";
+        const qrHtml = qrSrc
           ? `<div class="extrato-qr">
-               <img src="${configLoja.qrcode_base64}" alt="QR Code Pix" />
+               <img src="${qrSrc}" alt="QR Code Pix" />
                <div class="extrato-qr-texto">
-                 Escaneie o QR Code para pagar via Pix<br>
-                 Chave: <strong>${chaveAtiva}</strong>
+                 Escaneie o QR Code para pagar via Pix (informe o valor da parcela)<br>
+                 Chave: <strong>${esc(chaveAtiva)}</strong>
                </div>
              </div>`
           : "";
@@ -1556,15 +1824,15 @@
           <div class="extrato-print">
             <div class="extrato-top">
               <div>
-                <h2>Extrato — ${nomeLoja}</h2>
+                <h2>Extrato — ${esc(nomeLoja)}</h2>
                 <div class="extrato-meta">Emitido em ${fmtDataHoraEmissao()}</div>
-                <div class="extrato-meta">Chave Pix: <strong>${chaveAtiva}</strong> (${recebedor})</div>
+                <div class="extrato-meta">Chave Pix: <strong>${esc(chaveAtiva)}</strong> (${esc(recebedor)})</div>
               </div>
               ${logoHtml}
             </div>
             <div class="extrato-cliente">
-              <div><strong>Cliente:</strong> ${cli.nome}</div>
-              <div><strong>Telefone:</strong> ${cli.telefone || "-"} | <strong>CPF:</strong> ${cli.cpf || "-"}</div>
+              <div><strong>Cliente:</strong> ${esc(cli.nome)}</div>
+              <div><strong>Telefone:</strong> ${esc(cli.telefone || "-")} | <strong>CPF:</strong> ${esc(cli.cpf || "-")}</div>
             </div>
             <table class="extrato-table">
               <thead>
@@ -1583,7 +1851,7 @@
         `;
         abrirModal("modalExtrato");
       } catch (err) {
-        alert(err.message);
+        if (err.codigo !== 401) alert(err.message);
       }
     }
 
@@ -1684,16 +1952,50 @@
     });
 
     // Pagamento
+    let pagBase = 0;
+
+    async function atualizarEncargosPagamento() {
+      const id = Number(document.getElementById("pagParcelaId").value);
+      const data = document.getElementById("pagData").value || hojeLocal();
+      const info = document.getElementById("pagEncargosInfo");
+      try {
+        const enc = await apiFetch(`/parcelas/${id}/encargos?data=${encodeURIComponent(data)}`);
+        pagBase = Number(enc.saldo_atual);
+        document.getElementById("pagJuros").value = Number(enc.total).toFixed(2);
+        document.getElementById("pagValor").value = Math.max(0.01, pagBase + Number(enc.total)).toFixed(2);
+        if (enc.total > 0) {
+          info.textContent = `Atraso de ${enc.dias_atraso} dia(s): multa ${fmtBRL(enc.multa)} (${enc.multa_percentual}%) + juros ${fmtBRL(enc.juros)} (${enc.juros_mensal_percentual}% ao mês). Você pode editar o campo de juros/multa.`;
+        } else if (enc.ja_cobrado > 0) {
+          info.textContent = `Juros/multa já lançados nesta parcela: ${fmtBRL(enc.ja_cobrado)}.`;
+        } else if (enc.dias_atraso > 0) {
+          info.textContent = "Parcela em atraso, mas a multa e os juros estão zerados nas Configurações.";
+        } else {
+          info.textContent = "Parcela em dia: sem juros nem multa.";
+        }
+      } catch (err) {
+        info.textContent = "";
+      }
+    }
+
     function abrirPagamento(parcelaId) {
       const p = parcelas.find(x => x.id === parcelaId);
       if (!p) return;
       document.getElementById("pagParcelaId").value = p.id;
       document.getElementById("pagInfo").textContent = `${p.cliente_nome} — Parcela ${p.numero_parcela}/${p.total_parcelas} (${fmtBRL(p.valor_original)})`;
-      document.getElementById("pagValor").value = Math.max(0.01, Number(p.valor_original) - Number(p.valor_pago || 0)).toFixed(2);
+      pagBase = obterSaldoParcela(p);
+      document.getElementById("pagValor").value = Math.max(0.01, pagBase).toFixed(2);
       document.getElementById("pagJuros").value = "0";
-      document.getElementById("pagData").value = new Date().toISOString().slice(0, 10);
+      document.getElementById("pagData").value = hojeLocal();
+      document.getElementById("pagEncargosInfo").textContent = "";
       abrirModal("modalPagamento");
+      atualizarEncargosPagamento();
     }
+
+    document.getElementById("pagData").addEventListener("change", atualizarEncargosPagamento);
+    document.getElementById("pagJuros").addEventListener("input", () => {
+      const j = Number(document.getElementById("pagJuros").value || 0);
+      document.getElementById("pagValor").value = Math.max(0.01, pagBase + j).toFixed(2);
+    });
 
     document.getElementById("formPagamento").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -1720,6 +2022,29 @@
       } catch (err) { alert(err.message); }
     }
 
+    async function excluirCliente(clienteId) {
+      const cli = clientes.find(x => x.id === clienteId);
+      const nome = cli ? cli.nome : "este cliente";
+      if (!confirm(`Excluir o cliente "${nome}"?\nEssa ação não pode ser desfeita.`)) return;
+      try {
+        await apiFetch(`/clientes/${clienteId}`, { method: "DELETE" });
+        alert("Cliente excluído.");
+        await carregarTudo();
+      } catch (err) {
+        if (err.codigo === 401) return;
+        if (err.message.includes("forcar=true")) {
+          if (!confirm(`ATENÇÃO: ${err.message}\n\nUma cópia de segurança será guardada antes. Deseja excluir mesmo assim?`)) return;
+          try {
+            await apiFetch(`/clientes/${clienteId}?forcar=true`, { method: "DELETE" });
+            alert("Cliente e vendas excluídos.");
+            await carregarTudo();
+          } catch (e2) { alert(e2.message); }
+        } else {
+          alert(err.message);
+        }
+      }
+    }
+
     async function excluirVenda(vendaId) {
       if (!confirm("Deseja excluir esta venda e todas as parcelas dela?")) return;
       try {
@@ -1735,52 +2060,272 @@
       }
     }
 
-    // Backup JSON
-    function exportarBackup() {
-      const payload = {
-        exportado_em: new Date().toISOString(),
-        config_loja: configLoja,
-        clientes,
-        parcelas,
-        agendamentos_galpao: agendamentosGalpao
-      };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `backup_crediario_${new Date().toISOString().slice(0, 10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
+    // Backup
+    async function baixarBackup() {
+      try {
+        if (window.pywebview && window.pywebview.api && window.pywebview.api.salvar_backup) {
+          const r = await window.pywebview.api.salvar_backup();
+          if (r && r.ok) alert("Backup salvo em:\n" + r.caminho);
+          return;
+        }
+      } catch (err) {
+        alert("Não foi possível salvar o backup: " + err);
+        return;
+      }
+      window.location.href = "/backup/baixar-db";
     }
 
-    async function importarBackup(event) {
+    async function restaurarBackup(event) {
       const file = event.target.files[0];
       if (!file) return;
       try {
-        const text = await file.text();
-        const json = JSON.parse(text);
-        await apiFetch("/backup/importar", {
-          method: "POST",
-          body: JSON.stringify(json)
-        });
-        if (json.config_loja && json.config_loja.nome_loja) {
-          configLoja = await apiFetch("/config/loja", {
-            method: "PUT",
-            body: JSON.stringify(json.config_loja)
+        if (!confirm(`ATENÇÃO: restaurar "${file.name}" vai SUBSTITUIR todos os dados atuais (clientes, vendas e parcelas) pelos do arquivo.\n\nUma cópia de segurança dos dados atuais será guardada automaticamente.\n\nDeseja continuar?`)) return;
+        if (file.name.toLowerCase().endsWith(".json")) {
+          const json = JSON.parse(await file.text());
+          await apiFetch("/backup/importar", { method: "POST", body: JSON.stringify(json) });
+        } else {
+          const res = await fetch(`${API_URL}/backup/restaurar-db`, {
+            method: "POST",
+            headers: { "Content-Type": "application/octet-stream" },
+            body: file
           });
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}));
+            throw new Error(err.detail || `Erro ${res.status}`);
+          }
         }
         await carregarTudo();
-        alert("Backup importado com sucesso!");
+        alert("Backup restaurado com sucesso!");
       } catch (err) {
-        alert("Erro ao importar backup: " + err.message);
+        alert("Erro ao restaurar backup: " + err.message);
       } finally {
         event.target.value = "";
       }
     }
 
+    async function carregarStatusBackup() {
+      const el = document.getElementById("backupStatus");
+      if (!el) return;
+      try {
+        const s = await apiFetch("/backup/status");
+        const fmt = (v) => v ? String(v).replace("T", " ") : "ainda não realizado";
+        let html = `Backup automático (a cada hora): último em <strong>${esc(fmt(s.ultimo_local))}</strong><br>Pasta: ${esc(s.pasta_local)}`;
+        if (s.pasta_extra) {
+          html += `<br>Pasta extra: ${esc(s.pasta_extra)} — último em <strong>${esc(fmt(s.ultimo_extra))}</strong>`;
+          if (s.erro_extra) html += `<br><span style="color:var(--danger)">${esc(s.erro_extra)}</span>`;
+        } else {
+          html += `<br><span style="color:var(--warning)">Recomendado: informe uma pasta extra (pendrive ou nuvem) para uma segunda cópia.</span>`;
+        }
+        el.innerHTML = html;
+      } catch (err) { /* ignora */ }
+    }
+
+    async function fazerBackupAgora() {
+      try {
+        await apiFetch("/backup/agora", { method: "POST" });
+        await carregarStatusBackup();
+        alert("Backup realizado!");
+      } catch (err) {
+        if (err.codigo !== 401) alert(err.message);
+      }
+    }
+
+    document.getElementById("formSenha").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const nova = document.getElementById("senhaNova").value;
+      if (nova !== document.getElementById("senhaNova2").value) {
+        alert("As senhas novas não conferem.");
+        return;
+      }
+      try {
+        await apiFetch("/auth/alterar-senha", {
+          method: "POST",
+          body: JSON.stringify({ atual: document.getElementById("senhaAtual").value, nova })
+        });
+        e.target.reset();
+        alert("Senha alterada com sucesso!");
+      } catch (err) {
+        alert(err.message);
+      }
+    });
+
+    // Login / sessão
+    function ajustarAnimacaoLogin() {
+      const bg = document.getElementById("telaLogin");
+      let frames = 0; const ini = performance.now();
+      const contar = (t) => {
+        frames++;
+        if (t - ini < 800) requestAnimationFrame(contar);
+        else if (frames / ((t - ini) / 1000) < 35) bg.classList.add("sem-anim");
+      };
+      requestAnimationFrame(contar);
+      let tmr;
+      window.addEventListener("resize", () => { bg.classList.add("pausado"); clearTimeout(tmr); tmr = setTimeout(() => bg.classList.remove("pausado"), 500); });
+      window.addEventListener("blur", () => bg.classList.add("pausado"));
+      window.addEventListener("focus", () => bg.classList.remove("pausado"));
+    }
+    let loginModo = "login";
+    let loginAberto = false;
+
+    async function mostrarLogin() {
+      if (loginAberto) return;
+      loginAberto = true;
+      const st = await fetch(`${API_URL}/auth/status`).then(r => r.json()).catch(() => ({ senha_definida: true }));
+      loginModo = st.senha_definida ? "login" : "criar";
+      document.getElementById("loginTitulo").textContent = loginModo === "criar" ? "Crie sua senha de acesso" : "Acesso ao sistema";
+      document.getElementById("loginTexto").textContent = loginModo === "criar"
+        ? "Escolha uma senha (mínimo 4 caracteres). Anote-a em local seguro."
+        : "Digite a senha para entrar.";
+      document.getElementById("btnLogin").textContent = loginModo === "criar" ? "Salvar senha e entrar" : "Entrar";
+      document.getElementById("loginSenha2").classList.toggle("hidden", loginModo !== "criar");
+      document.getElementById("loginSenha").autocomplete = loginModo === "criar" ? "new-password" : "current-password";
+      document.getElementById("loginErro").textContent = "";
+      try {
+        const m = await fetch(`${API_URL}/marca`).then(r => r.json());
+        const img = document.getElementById("loginLogo");
+        if (m.logo_base64) { img.src = m.logo_base64; img.classList.remove("hidden"); }
+        if (m.nome_loja) document.getElementById("loginTitulo").dataset.loja = m.nome_loja;
+      } catch (err) { /* sem logo */ }
+      document.getElementById("telaLogin").classList.remove("hidden");
+      if (!window.__animLogin) { window.__animLogin = true; ajustarAnimacaoLogin(); }
+      document.getElementById("loginSenha").focus();
+    }
+
+    document.getElementById("formLogin").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const erroEl = document.getElementById("loginErro");
+      erroEl.textContent = "";
+      const senha = document.getElementById("loginSenha").value;
+      const btn = document.getElementById("btnLogin"), status = document.getElementById("loginStatus");
+      const prog = document.getElementById("loginProgress"), barra = prog.firstElementChild;
+      btn.disabled = true; prog.classList.remove("hidden"); status.textContent = "Verificando acesso...";
+      requestAnimationFrame(() => { barra.style.width = "35%"; });
+      try {
+        if (loginModo === "criar") {
+          if (senha !== document.getElementById("loginSenha2").value) throw new Error("As senhas não conferem.");
+          await apiFetch("/auth/definir-senha", { method: "POST", body: JSON.stringify({ senha }) });
+        } else {
+          await apiFetch("/auth/login", { method: "POST", body: JSON.stringify({ senha }) });
+        }
+        status.textContent = "Carregando seus dados...";
+        barra.style.width = "70%";
+        document.getElementById("loginSenha").value = "";
+        document.getElementById("loginSenha2").value = "";
+        loginAberto = false;
+        await carregarTudo();
+        barra.style.width = "100%";
+        status.textContent = "Pronto!";
+        await new Promise(r => setTimeout(r, 300));
+        document.getElementById("telaLogin").classList.add("hidden");
+      } catch (err) {
+        erroEl.textContent = err.message;
+      } finally {
+        btn.disabled = false;
+        document.getElementById("loginProgress").classList.add("hidden");
+        barra.style.width = "0";
+        status.textContent = "";
+      }
+    });
+
+    async function sairDoSistema() {
+      try { await apiFetch("/auth/sair", { method: "POST" }); } catch (err) { /* ignora */ }
+      loginAberto = false;
+      clientes = []; parcelas = [];
+      await mostrarLogin();
+    }
+
+    async function encerrarSistema() {
+      if (!confirm("Sair do programa? Será feito um backup automático antes de fechar.")) return;
+      try { await apiFetch("/sistema/encerrar", { method: "POST" }); } catch (err) { /* ignora */ }
+      document.body.innerHTML = '<div style="margin:auto;text-align:center;padding:40px;"><h2>Sistema encerrado</h2><p style="margin-top:10px;">Você já pode fechar esta aba. Para voltar, abra o atalho do sistema na Área de Trabalho.</p></div>';
+    }
+
+    async function iniciarSistema() {
+      const st = await fetch(`${API_URL}/auth/status`).then(r => r.json()).catch(() => null);
+      if (!st) {
+        document.getElementById("apiText").textContent = "Sistema offline (reabra o programa)";
+        return;
+      }
+      if (!st.autenticado) { await mostrarLogin(); return; }
+      await carregarTudo();
+    }
+
+    // ===== Avisos (toast) e central de alertas =====
+    function toast(msg, tipo, ms) {
+      const t = document.createElement("div");
+      t.className = "toast " + (tipo || "");
+      t.textContent = msg;
+      document.getElementById("toasts").appendChild(t);
+      setTimeout(() => t.remove(), ms || 5000);
+    }
+    window.alert = (m) => {
+      const s = String(m);
+      toast(s, /erro|não foi|falha|inválid|incorret|não tem|já está|não conferem/i.test(s) ? "erro" : "ok", 6000);
+    };
+    function irParaFiltro(f) {
+      document.getElementById("painelAlertas").classList.add("hidden");
+      document.querySelector('[data-tab="vencimentos"]').click();
+      const chip = document.querySelector('.chip[data-filtro="' + f + '"]');
+      if (chip) chip.click();
+    }
+    function irParaAba(tab) {
+      document.getElementById("painelAlertas").classList.add("hidden");
+      document.querySelector('[data-tab="' + tab + '"]').click();
+    }
+    function alternarPainelAlertas() { document.getElementById("painelAlertas").classList.toggle("hidden"); }
+
+    let resumoJaMostrado = "";
+    async function atualizarAlertas() {
+      const hoje = hojeLocal(), em3 = hojeLocal(3);
+      const abertas = parcelas.filter(p => p.status !== "PAGA");
+      const soma = (l) => l.reduce((a, p) => a + obterSaldoParcela(p), 0);
+      const atras = abertas.filter(p => p.vencimento < hoje);
+      const hojeL = abertas.filter(p => p.vencimento === hoje);
+      const prox = abertas.filter(p => p.vencimento > hoje && p.vencimento <= em3);
+
+      const resumo = document.getElementById("resumoVenc");
+      if (resumo) {
+        const k = (rot, val, sub, cls, f) => `<div class="kpi click" onclick="irParaFiltro('${f}')"><div class="label">${rot}</div><div class="value ${cls}">${val}</div><div class="muted">${sub}</div></div>`;
+        resumo.innerHTML =
+          k("Atrasadas", atras.length, fmtBRL(soma(atras)), atras.length ? "bad" : "ok", "ATRASADAS") +
+          k("Vencem hoje", hojeL.length, fmtBRL(soma(hojeL)), hojeL.length ? "warn" : "ok", "HOJE") +
+          k("Próximos 3 dias", prox.length, fmtBRL(soma(prox)), "", "7DIAS") +
+          k("A receber (total)", fmtBRL(soma(abertas)), abertas.length + " parcela(s) em aberto", "", "TODAS");
+      }
+
+      const itens = [];
+      if (atras.length) itens.push({ n: atras.length, c: "danger", i: "", t: atras.length + " parcela(s) atrasada(s)", s: fmtBRL(soma(atras)) + " para cobrar", a: "irParaFiltro('ATRASADAS')" });
+      if (hojeL.length) itens.push({ n: hojeL.length, c: "warn", i: "", t: hojeL.length + " parcela(s) vencem hoje", s: fmtBRL(soma(hojeL)), a: "irParaFiltro('HOJE')" });
+      if (prox.length) itens.push({ n: 0, c: "info", i: "", t: prox.length + " vencem nos próximos 3 dias", s: fmtBRL(soma(prox)), a: "irParaFiltro('7DIAS')" });
+      try {
+        const ag = await apiFetch("/galpao/agendamentos?status=pendente");
+        const dev = ag.filter(x => x.data_prevista <= hoje);
+        if (dev.length) itens.push({ n: dev.length, c: "warn", i: "", t: dev.length + " entrega(s)/chegada(s) do galpão para hoje ou atrasadas", s: "Toque para ver", a: "irParaAba('galpao')" });
+        const bk = await apiFetch("/backup/status");
+        if (bk.erro_extra) itens.push({ n: 1, c: "danger", i: "", t: "Falha no backup extra", s: bk.erro_extra, a: "irParaAba('configuracoes')" });
+        else if (!bk.pasta_extra) itens.push({ n: 0, c: "info", i: "", t: "Configure uma pasta extra de backup", s: "Pendrive ou pasta da nuvem", a: "irParaAba('configuracoes')" });
+      } catch (e) { if (e && e.codigo === 401) return; }
+
+      const total = itens.reduce((a, x) => a + x.n, 0);
+      const badge = document.getElementById("sinoBadge");
+      badge.textContent = total > 99 ? "99+" : total;
+      badge.classList.toggle("hidden", total === 0);
+      document.getElementById("btnSino").classList.toggle("tem", total > 0);
+      document.getElementById("painelAlertas").innerHTML = "<h3>Alertas</h3>" + (itens.length
+        ? itens.map(x => `<div class="alerta ${x.c}" onclick="${x.a}"><div class="ic">${x.i}</div><div><b>${esc(x.t)}</b><span>${esc(x.s)}</span></div></div>`).join("")
+        : `<div class="alerta ok"><div><b>Tudo em dia!</b><span>Nenhuma parcela atrasada ou vencendo hoje.</span></div></div>`);
+
+      if (resumoJaMostrado !== hoje && (atras.length || hojeL.length)) {
+        resumoJaMostrado = hoje;
+        toast("Atenção:" + (atras.length ? `\n• ${atras.length} parcela(s) atrasada(s) (${fmtBRL(soma(atras))})` : "") + (hojeL.length ? `\n• ${hojeL.length} vencem hoje` : ""), "aviso", 9000);
+      }
+    }
+    setInterval(() => { if (parcelas.length) carregarTudo(); }, 300000);
+
+    document.querySelectorAll(".nav button").forEach(b => { b.title = b.textContent.trim(); });
     // Inicialização
-    document.getElementById("mesRelatorio").value = new Date().toISOString().slice(0, 7);
-    carregarTudo();
+    document.getElementById("mesRelatorio").value = hojeLocal().slice(0, 7);
+    iniciarSistema();
   </script>
 </body>
 </html>

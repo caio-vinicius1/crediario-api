@@ -9,5 +9,4 @@ __pycache__/
 build/
 dist/
 output_instalador/
-*.spec
 *.egg-info/

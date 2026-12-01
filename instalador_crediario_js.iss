@@ -1,7 +1,7 @@
 ; Script do Inno Setup para JS ARAÚJO LTDA - Sistema de Gestão
 
 #define MyAppName "Crediario JS Araujo LTDA"
-#define MyAppVersion "1.4.0"
+#define MyAppVersion "1.6.0"
 #define MyAppPublisher "JS ARAÚJO LTDA"
 #define MyAppExeName "CrediarioJS.exe"
 #define DistDir "dist"
@@ -29,7 +29,7 @@ Name: "brazilianportuguese"; MessagesFile: "compiler:Languages\BrazilianPortugue
 Name: "desktopicon"; Description: "Criar atalho na &Área de Trabalho"; GroupDescription: "Atalhos adicionais:"; Flags: checkedonce
 
 [Files]
-Source: "{#DistDir}\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#DistDir}\CrediarioJS\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "index.html"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#DistDir}\crediario.db"; DestDir: "{app}"; Flags: onlyifdoesntexist skipifsourcedoesntexist
 

@@ -1,50 +1,77 @@
+from contextlib import asynccontextmanager
 from datetime import date, datetime
 from dateutil.relativedelta import relativedelta  # pip install python-dateutil
+import hashlib
+import hmac
 import os
 from pathlib import Path
 import re
+import secrets
 import shutil
 import sqlite3
 import sys
+import threading
+import time
 from typing import Literal, Optional
-from fastapi import Body, FastAPI, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
-from pydantic import BaseModel, Field
+from urllib.parse import urlparse
+import unicodedata
+
+from fastapi import Body, FastAPI, HTTPException, Request, Response
+from fastapi.responses import FileResponse, JSONResponse
+from pydantic import BaseModel, Field, field_validator
+
+segno = None  # importado sob demanda em qrcode_data_uri()
+
+APP_VERSION = "1.6.0"
 
 if getattr(sys, "frozen", False):
     APP_DIR = Path(sys.executable).resolve().parent
     DATA_DIR = Path(os.environ.get("LOCALAPPDATA", str(APP_DIR))) / "CrediarioJS"
 else:
     APP_DIR = Path(__file__).resolve().parent
-    DATA_DIR = APP_DIR
+    DATA_DIR = Path(os.environ.get("CREDIARIO_DATA_DIR", str(APP_DIR)))
 
 DATA_DIR.mkdir(parents=True, exist_ok=True)
+BACKUP_DIR = DATA_DIR / "backups"
+BACKUP_DIR.mkdir(parents=True, exist_ok=True)
 DB_PATH = str(DATA_DIR / "crediario.db")
 BASE_DIR = APP_DIR
 
 _seed_db = APP_DIR / "crediario.db"
-if not Path(DB_PATH).exists() and _seed_db.exists():
+if not Path(DB_PATH).exists() and _seed_db.exists() and _seed_db.resolve() != Path(DB_PATH).resolve():
     try:
         shutil.copy2(_seed_db, DB_PATH)
     except Exception:
         pass
 
-app = FastAPI(title="API Crediário", version="1.4.0")
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
+# ---------------------------------------------------------------------------
+# Banco de dados
+# ---------------------------------------------------------------------------
 
 def get_conn():
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=15)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON;")
     return conn
+
+
+def _colunas(conn, tabela):
+    return [r["name"] for r in conn.execute(f"PRAGMA table_info({tabela})").fetchall()]
+
+
+def _preencher_pagamentos(conn):
+    """Cria o histórico de pagamentos para parcelas antigas que só tinham o total pago."""
+    conn.execute(
+        """
+        INSERT INTO pagamentos (parcela_id, valor, juros_multa, data_pagamento)
+        SELECT id, valor_pago, COALESCE(juros_multa, 0), data_pagamento
+        FROM parcelas
+        WHERE COALESCE(valor_pago, 0) > 0
+          AND data_pagamento IS NOT NULL
+          AND id NOT IN (SELECT parcela_id FROM pagamentos)
+        """
+    )
 
 
 def init_db():
@@ -87,6 +114,16 @@ def init_db():
             FOREIGN KEY (venda_id) REFERENCES vendas(id) ON DELETE CASCADE
         );
 
+        CREATE TABLE IF NOT EXISTS pagamentos (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            parcela_id INTEGER NOT NULL,
+            valor REAL NOT NULL,
+            juros_multa REAL NOT NULL DEFAULT 0,
+            data_pagamento DATE NOT NULL,
+            criado_em DATETIME DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (parcela_id) REFERENCES parcelas(id) ON DELETE CASCADE
+        );
+
         CREATE TABLE IF NOT EXISTS agendamentos_galpao (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             tipo TEXT NOT NULL CHECK (tipo IN ('chegada', 'entrega')),
@@ -104,7 +141,7 @@ def init_db():
             nome_loja TEXT NOT NULL DEFAULT 'JS ARAÚJO LTDA',
             logo_base64 TEXT DEFAULT '',
             qrcode_base64 TEXT DEFAULT '',
-            chave_pix TEXT DEFAULT '00000000000000',
+            chave_pix TEXT DEFAULT '50925272000170',
             recebedor_pix TEXT DEFAULT 'JS ARAUJO LTDA',
             cidade_pix TEXT DEFAULT 'COARI',
             atualizado_em DATETIME DEFAULT CURRENT_TIMESTAMP
@@ -114,43 +151,295 @@ def init_db():
             id, nome_loja, logo_base64, qrcode_base64, chave_pix, recebedor_pix, cidade_pix
         )
         VALUES (
-            1, 'JS ARAÚJO LTDA', '', '', '00000000000000', 'JS ARAUJO LTDA', 'COARI'
+            1, 'JS ARAÚJO LTDA', '', '', '50925272000170', 'JS ARAUJO LTDA', 'COARI'
         );
         """)
 
-        cols = [r["name"] for r in conn.execute("PRAGMA table_info(config_loja)").fetchall()]
-        if "qrcode_base64" not in cols:
-            conn.execute("ALTER TABLE config_loja ADD COLUMN qrcode_base64 TEXT DEFAULT ''")
+        cols = _colunas(conn, "config_loja")
+        novas = {
+            "qrcode_base64": "TEXT DEFAULT ''",
+            "senha_hash": "TEXT",
+            "senha_salt": "TEXT",
+            "multa_percentual": "REAL DEFAULT 2.0",
+            "juros_mensal_percentual": "REAL DEFAULT 1.0",
+            "pasta_backup": "TEXT DEFAULT ''",
+        }
+        for nome, tipo in novas.items():
+            if nome not in cols:
+                conn.execute(f"ALTER TABLE config_loja ADD COLUMN {nome} {tipo}")
 
         conn.execute("""
             UPDATE config_loja
-            SET chave_pix = CASE WHEN COALESCE(chave_pix, '') = '' THEN '00000000000000' ELSE chave_pix END,
-                nome_loja = CASE WHEN COALESCE(nome_loja, '') = '' THEN 'JS ARAÚJO LTDA' ELSE nome_loja END
+            SET chave_pix = CASE WHEN COALESCE(chave_pix, '') = '' THEN '50925272000170' ELSE chave_pix END,
+                nome_loja = CASE WHEN COALESCE(nome_loja, '') = '' THEN 'JS ARAÚJO LTDA' ELSE nome_loja END,
+                multa_percentual = COALESCE(multa_percentual, 2.0),
+                juros_mensal_percentual = COALESCE(juros_mensal_percentual, 1.0),
+                pasta_backup = COALESCE(pasta_backup, '')
             WHERE id = 1
         """)
+        _preencher_pagamentos(conn)
 
 
-@app.on_event("startup")
-def startup():
+# ---------------------------------------------------------------------------
+# Backup automático e utilitários de arquivo
+# ---------------------------------------------------------------------------
+
+def copiar_banco(destino: Path):
+    """Copia o banco de forma consistente (API de backup do SQLite) para `destino`."""
+    destino = Path(destino)
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    tmp = destino.with_suffix(".tmp")
+    if tmp.exists():
+        tmp.unlink()
+    src = sqlite3.connect(DB_PATH, timeout=15)
+    dst = sqlite3.connect(str(tmp))
+    try:
+        src.backup(dst)
+    finally:
+        dst.close()
+        src.close()
+    os.replace(tmp, destino)
+
+
+def _pasta_backup_extra() -> str:
+    try:
+        with get_conn() as conn:
+            row = conn.execute("SELECT pasta_backup FROM config_loja WHERE id = 1").fetchone()
+            return (row["pasta_backup"] or "").strip() if row else ""
+    except Exception:
+        return ""
+
+
+ULTIMO_BACKUP = {"local": None, "extra": None, "erro_extra": ""}
+
+
+def backup_automatico():
+    nome = f"crediario_{date.today().isoformat()}.db"
+    alvo = BACKUP_DIR / nome
+    copiar_banco(alvo)
+    ULTIMO_BACKUP["local"] = datetime.now().isoformat(timespec="seconds")
+
+    # mantém apenas os 30 backups diários mais recentes
+    diarios = sorted(BACKUP_DIR.glob("crediario_*.db"))
+    for velho in diarios[:-30]:
+        try:
+            velho.unlink()
+        except Exception:
+            pass
+
+    extra = _pasta_backup_extra()
+    if extra:
+        try:
+            pasta = Path(extra)
+            if pasta.is_dir():
+                copiar_banco(pasta / nome)
+                ULTIMO_BACKUP["extra"] = datetime.now().isoformat(timespec="seconds")
+                ULTIMO_BACKUP["erro_extra"] = ""
+            else:
+                ULTIMO_BACKUP["erro_extra"] = "Pasta não encontrada (pendrive conectado?)."
+        except Exception as exc:
+            ULTIMO_BACKUP["erro_extra"] = f"Falha ao copiar: {exc}"
+
+
+def _loop_backup():
+    time.sleep(90)  # não disputa recursos com a abertura do sistema
+    while True:
+        try:
+            backup_automatico()
+        except Exception:
+            pass
+        time.sleep(3600)
+
+
+@asynccontextmanager
+async def lifespan(_app):
     init_db()
+    threading.Thread(target=_loop_backup, daemon=True).start()
+    yield
+
+
+app = FastAPI(title="API Crediário", version=APP_VERSION, lifespan=lifespan)
+
+
+# ---------------------------------------------------------------------------
+# Segurança: senha de acesso, sessão e proteção contra acesso de outros sites
+# ---------------------------------------------------------------------------
+
+COOKIE_SESSAO = "crediario_sessao"
+SESSAO_HORAS = 12
+HOSTS_PERMITIDOS = {"127.0.0.1", "localhost"}
+ROTAS_PUBLICAS = {"/", "/ping", "/marca", "/auth/status", "/auth/login", "/auth/definir-senha", "/favicon.ico"}
+SESSOES: dict = {}
+TENTATIVAS = {"falhas": 0, "bloqueado_ate": 0.0}
+
+
+def _hash_senha(senha: str, salt_hex: str) -> str:
+    return hashlib.pbkdf2_hmac("sha256", senha.encode("utf-8"), bytes.fromhex(salt_hex), 200_000).hex()
+
+
+def _senha_definida() -> bool:
+    with get_conn() as conn:
+        row = conn.execute("SELECT senha_hash FROM config_loja WHERE id = 1").fetchone()
+        return bool(row and row["senha_hash"])
+
+
+def _sessao_valida(token: Optional[str]) -> bool:
+    if not token:
+        return False
+    exp = SESSOES.get(token)
+    if not exp:
+        return False
+    if exp < time.time():
+        SESSOES.pop(token, None)
+        return False
+    return True
+
+
+def _abrir_sessao(response: Response):
+    token = secrets.token_urlsafe(32)
+    SESSOES[token] = time.time() + SESSAO_HORAS * 3600
+    response.set_cookie(
+        COOKIE_SESSAO, token, max_age=SESSAO_HORAS * 3600,
+        httponly=True, samesite="strict", path="/",
+    )
+
+
+@app.middleware("http")
+async def protecao(request: Request, call_next):
+    host = (request.headers.get("host") or "").split(":")[0].lower()
+    if host not in HOSTS_PERMITIDOS:
+        return JSONResponse({"detail": "Acesso negado."}, status_code=403)
+
+    origin = request.headers.get("origin")
+    if origin and request.method not in ("GET", "HEAD", "OPTIONS"):
+        if urlparse(origin).netloc.lower() != (request.headers.get("host") or "").lower():
+            return JSONResponse({"detail": "Origem não permitida."}, status_code=403)
+
+    if request.url.path in ROTAS_PUBLICAS:
+        return await call_next(request)
+
+    if not _sessao_valida(request.cookies.get(COOKIE_SESSAO)):
+        return JSONResponse({"detail": "Faça login para continuar."}, status_code=401)
+    return await call_next(request)
+
+
+class SenhaIn(BaseModel):
+    senha: str = Field(..., min_length=4, max_length=100)
+
+
+class AlterarSenhaIn(BaseModel):
+    atual: str
+    nova: str = Field(..., min_length=4, max_length=100)
+
+
+@app.get("/ping")
+def ping():
+    return {"app": "crediario-js", "versao": APP_VERSION}
+
+
+@app.get("/marca")
+def marca():
+    """Nome e logo da loja para a tela de login (não expõe dados de clientes)."""
+    with get_conn() as conn:
+        row = conn.execute("SELECT nome_loja, logo_base64 FROM config_loja WHERE id = 1").fetchone()
+        return {"nome_loja": row["nome_loja"], "logo_base64": row["logo_base64"] or ""} if row else {}
+
+
+@app.get("/auth/status")
+def auth_status(request: Request):
+    return {
+        "senha_definida": _senha_definida(),
+        "autenticado": _sessao_valida(request.cookies.get(COOKIE_SESSAO)),
+    }
+
+
+@app.post("/auth/definir-senha")
+def auth_definir_senha(dados: SenhaIn, response: Response):
+    if _senha_definida():
+        raise HTTPException(status_code=409, detail="A senha já foi definida.")
+    salt = secrets.token_hex(16)
+    with get_conn() as conn:
+        conn.execute(
+            "UPDATE config_loja SET senha_hash = ?, senha_salt = ? WHERE id = 1",
+            (_hash_senha(dados.senha, salt), salt),
+        )
+    _abrir_sessao(response)
+    return {"mensagem": "Senha definida."}
+
+
+@app.post("/auth/login")
+def auth_login(dados: SenhaIn, response: Response):
+    agora = time.time()
+    if TENTATIVAS["bloqueado_ate"] > agora:
+        espera = int(TENTATIVAS["bloqueado_ate"] - agora) + 1
+        raise HTTPException(status_code=429, detail=f"Muitas tentativas. Aguarde {espera}s.")
+    with get_conn() as conn:
+        row = conn.execute("SELECT senha_hash, senha_salt FROM config_loja WHERE id = 1").fetchone()
+    if not row or not row["senha_hash"]:
+        raise HTTPException(status_code=409, detail="Defina uma senha primeiro.")
+    if not hmac.compare_digest(_hash_senha(dados.senha, row["senha_salt"]), row["senha_hash"]):
+        TENTATIVAS["falhas"] += 1
+        if TENTATIVAS["falhas"] >= 5:
+            TENTATIVAS["falhas"] = 0
+            TENTATIVAS["bloqueado_ate"] = agora + 30
+        raise HTTPException(status_code=401, detail="Senha incorreta.")
+    TENTATIVAS["falhas"] = 0
+    _abrir_sessao(response)
+    return {"mensagem": "ok"}
+
+
+@app.post("/auth/sair")
+def auth_sair(request: Request, response: Response):
+    SESSOES.pop(request.cookies.get(COOKIE_SESSAO, ""), None)
+    response.delete_cookie(COOKIE_SESSAO, path="/")
+    return {"mensagem": "ok"}
+
+
+@app.post("/auth/alterar-senha")
+def auth_alterar_senha(dados: AlterarSenhaIn):
+    with get_conn() as conn:
+        row = conn.execute("SELECT senha_hash, senha_salt FROM config_loja WHERE id = 1").fetchone()
+        if not row or not row["senha_hash"] or not hmac.compare_digest(
+            _hash_senha(dados.atual, row["senha_salt"]), row["senha_hash"]
+        ):
+            raise HTTPException(status_code=401, detail="Senha atual incorreta.")
+        salt = secrets.token_hex(16)
+        conn.execute(
+            "UPDATE config_loja SET senha_hash = ?, senha_salt = ? WHERE id = 1",
+            (_hash_senha(dados.nova, salt), salt),
+        )
+    return {"mensagem": "Senha alterada."}
+
+
+@app.post("/sistema/encerrar")
+def encerrar_sistema():
+    try:
+        backup_automatico()
+    except Exception:
+        pass
+    threading.Timer(0.6, lambda: os._exit(0)).start()
+    return {"mensagem": "Sistema encerrando."}
 
 
 @app.get("/")
 def abrir_sistema():
     index_path = BASE_DIR / "index.html"
     if index_path.exists():
-        return FileResponse(index_path)
+        return FileResponse(index_path, headers={"Cache-Control": "no-store"})
     return {"mensagem": "API Crediário ativa"}
 
 
-# ---------- Funções Auxiliares Pix (EMV / BRCode / CRC16) ----------
+# ---------------------------------------------------------------------------
+# Funções auxiliares Pix (EMV / BRCode / CRC16)
+# ---------------------------------------------------------------------------
 
 def _tlv(tag: str, value: str) -> str:
     return f"{tag}{len(value):02d}{value}"
 
 
 def _normalizar_ascii_emv(texto: str, max_len: int) -> str:
-    limpo = re.sub(r"[^A-Za-z0-9 .\-]", "", (texto or "").strip()).upper()
+    sem_acento = unicodedata.normalize("NFKD", texto or "").encode("ascii", "ignore").decode("ascii")
+    limpo = re.sub(r"[^A-Za-z0-9 .\-]", "", sem_acento.strip()).upper()
     return limpo[:max_len] or "JS ARAUJO LTDA"
 
 
@@ -205,7 +494,24 @@ def gerar_brcode_pix(
     return f"{sem_crc}{crc}"
 
 
-# ---------- Schemas ----------
+def qrcode_data_uri(texto: str) -> str:
+    """QR Code real (PNG em data URI) do código Pix Copia e Cola."""
+    global segno
+    if segno is None:
+        try:
+            import segno as _segno  # carrega só quando precisa (abertura mais rápida)
+            segno = _segno
+        except Exception:
+            return ""
+    try:
+        return segno.make(texto, error="m").png_data_uri(scale=6, border=2)
+    except Exception:
+        return ""
+
+
+# ---------------------------------------------------------------------------
+# Schemas
+# ---------------------------------------------------------------------------
 
 class ClienteIn(BaseModel):
     nome: str = Field(..., min_length=2)
@@ -214,10 +520,23 @@ class ClienteIn(BaseModel):
     email: Optional[str] = None
     observacao: Optional[str] = None
 
+    @field_validator("cpf", "email", "observacao", mode="before")
+    @classmethod
+    def _vazio_vira_none(cls, v):
+        if isinstance(v, str):
+            v = v.strip()
+            return v or None
+        return v
+
+    @field_validator("nome", "telefone", mode="before")
+    @classmethod
+    def _strip(cls, v):
+        return v.strip() if isinstance(v, str) else v
+
 
 class VendaIn(BaseModel):
     cliente_id: int
-    produto: str
+    produto: str = Field(..., min_length=1)
     tipo_compra: str = "Crediário Próprio"
     valor_total: float = Field(..., gt=0)
     qtd_parcelas: int = Field(..., ge=1, le=60)
@@ -247,23 +566,40 @@ class ConfigLojaIn(BaseModel):
     nome_loja: str = Field(..., min_length=1)
     logo_base64: Optional[str] = ""
     qrcode_base64: Optional[str] = ""
-    chave_pix: Optional[str] = "00000000000000"
+    chave_pix: Optional[str] = "50925272000170"
     recebedor_pix: Optional[str] = "JS ARAUJO LTDA"
     cidade_pix: Optional[str] = "COARI"
+    multa_percentual: Optional[float] = Field(None, ge=0, le=100)
+    juros_mensal_percentual: Optional[float] = Field(None, ge=0, le=100)
+    pasta_backup: Optional[str] = None
 
 
-# ---------- Rotas de Configuração da Loja e Pix ----------
+CAMPOS_CONFIG_PUBLICOS = (
+    "id, nome_loja, logo_base64, qrcode_base64, chave_pix, recebedor_pix, cidade_pix, "
+    "multa_percentual, juros_mensal_percentual, pasta_backup, atualizado_em"
+)
+
+
+# ---------------------------------------------------------------------------
+# Configuração da loja e Pix
+# ---------------------------------------------------------------------------
 
 @app.get("/config/loja")
 def obter_config_loja():
     with get_conn() as conn:
-        row = conn.execute("SELECT * FROM config_loja WHERE id = 1").fetchone()
+        row = conn.execute(f"SELECT {CAMPOS_CONFIG_PUBLICOS} FROM config_loja WHERE id = 1").fetchone()
         return dict(row) if row else {}
 
 
 @app.put("/config/loja")
 def salvar_config_loja(dados: ConfigLojaIn):
     with get_conn() as conn:
+        atual = conn.execute(
+            "SELECT multa_percentual, juros_mensal_percentual, pasta_backup FROM config_loja WHERE id = 1"
+        ).fetchone()
+        multa = dados.multa_percentual if dados.multa_percentual is not None else atual["multa_percentual"]
+        juros = dados.juros_mensal_percentual if dados.juros_mensal_percentual is not None else atual["juros_mensal_percentual"]
+        pasta = dados.pasta_backup.strip() if dados.pasta_backup is not None else (atual["pasta_backup"] or "")
         conn.execute(
             """
             UPDATE config_loja
@@ -273,6 +609,9 @@ def salvar_config_loja(dados: ConfigLojaIn):
                 chave_pix = ?,
                 recebedor_pix = ?,
                 cidade_pix = ?,
+                multa_percentual = ?,
+                juros_mensal_percentual = ?,
+                pasta_backup = ?,
                 atualizado_em = CURRENT_TIMESTAMP
             WHERE id = 1
             """,
@@ -283,9 +622,12 @@ def salvar_config_loja(dados: ConfigLojaIn):
                 (dados.chave_pix or "").strip(),
                 (dados.recebedor_pix or "JS ARAUJO LTDA").strip().upper(),
                 (dados.cidade_pix or "COARI").strip().upper(),
+                multa,
+                juros,
+                pasta,
             ),
         )
-        row = conn.execute("SELECT * FROM config_loja WHERE id = 1").fetchone()
+        row = conn.execute(f"SELECT {CAMPOS_CONFIG_PUBLICOS} FROM config_loja WHERE id = 1").fetchone()
         return dict(row)
 
 
@@ -308,12 +650,15 @@ def obter_payload_pix(valor: Optional[float] = None, txid: str = "PARCELA"):
             "recebedor_pix": cfg["recebedor_pix"],
             "cidade_pix": cfg["cidade_pix"],
             "qrcode_base64": cfg["qrcode_base64"] or "",
+            "qrcode_gerado": qrcode_data_uri(brcode),
             "valor": round(float(valor), 2) if valor is not None else None,
             "brcode": brcode,
         }
 
 
-# ---------- Rotas de Clientes ----------
+# ---------------------------------------------------------------------------
+# Clientes
+# ---------------------------------------------------------------------------
 
 @app.get("/clientes")
 def listar_clientes(busca: Optional[str] = None):
@@ -346,18 +691,57 @@ def criar_cliente(dados: ClienteIn):
 @app.put("/clientes/{cliente_id}")
 def atualizar_cliente(cliente_id: int, dados: ClienteIn):
     with get_conn() as conn:
-        cur = conn.execute(
-            """UPDATE clientes
-               SET nome = ?, cpf = ?, telefone = ?, email = ?, observacao = ?
-               WHERE id = ?""",
-            (dados.nome, dados.cpf, dados.telefone, dados.email, dados.observacao, cliente_id),
-        )
+        try:
+            cur = conn.execute(
+                """UPDATE clientes
+                   SET nome = ?, cpf = ?, telefone = ?, email = ?, observacao = ?
+                   WHERE id = ?""",
+                (dados.nome, dados.cpf, dados.telefone, dados.email, dados.observacao, cliente_id),
+            )
+        except sqlite3.IntegrityError:
+            raise HTTPException(status_code=400, detail="CPF já cadastrado em outro cliente.")
         if cur.rowcount == 0:
             raise HTTPException(status_code=404, detail="Cliente não encontrado.")
         return {"id": cliente_id, **dados.model_dump()}
 
 
-# ---------- Rotas de Vendas e Parcelas ----------
+@app.delete("/clientes/{cliente_id}")
+def excluir_cliente(cliente_id: int, forcar: bool = False):
+    """Exclui o cliente. Se ele tiver vendas, só exclui com forcar=true (apaga também vendas e parcelas)."""
+    with get_conn() as conn:
+        cli = conn.execute("SELECT id, nome FROM clientes WHERE id = ?", (cliente_id,)).fetchone()
+        if not cli:
+            raise HTTPException(status_code=404, detail="Cliente não encontrado.")
+
+        info = conn.execute(
+            """
+            SELECT COUNT(DISTINCT v.id) AS vendas,
+                   COALESCE(SUM(CASE WHEN p.status != 'PAGA'
+                       THEN p.valor_original + COALESCE(p.juros_multa, 0) - COALESCE(p.valor_pago, 0) ELSE 0 END), 0) AS saldo
+            FROM vendas v LEFT JOIN parcelas p ON p.venda_id = v.id
+            WHERE v.cliente_id = ?
+            """,
+            (cliente_id,),
+        ).fetchone()
+
+        if info["vendas"] > 0:
+            if not forcar:
+                raise HTTPException(
+                    status_code=409,
+                    detail=(f"Este cliente possui {info['vendas']} venda(s) e R$ {info['saldo']:.2f} em aberto. "
+                            "Excluir apagará também as vendas e parcelas dele (envie ?forcar=true para confirmar)."),
+                )
+            # cópia de segurança antes de apagar dados financeiros
+            copiar_banco(BACKUP_DIR / f"antes_excluir_cliente_{datetime.now().strftime('%Y-%m-%d_%H%M%S')}.db")
+            conn.execute("DELETE FROM vendas WHERE cliente_id = ?", (cliente_id,))
+
+        conn.execute("DELETE FROM clientes WHERE id = ?", (cliente_id,))
+        return {"mensagem": "Cliente excluído."}
+
+
+# ---------------------------------------------------------------------------
+# Vendas e parcelas
+# ---------------------------------------------------------------------------
 
 @app.post("/vendas", status_code=201)
 def criar_venda(dados: VendaIn):
@@ -369,7 +753,7 @@ def criar_venda(dados: VendaIn):
         cur = conn.execute(
             """INSERT INTO vendas (cliente_id, produto, tipo_compra, valor_total, qtd_parcelas)
                VALUES (?, ?, ?, ?, ?)""",
-            (dados.cliente_id, dados.produto, dados.tipo_compra, dados.valor_total, dados.qtd_parcelas),
+            (dados.cliente_id, dados.produto.strip(), dados.tipo_compra, dados.valor_total, dados.qtd_parcelas),
         )
         venda_id = cur.lastrowid
 
@@ -395,14 +779,14 @@ def criar_venda(dados: VendaIn):
 def excluir_venda(venda_id: int, forcar: bool = False):
     with get_conn() as conn:
         pagas = conn.execute(
-            "SELECT COUNT(*) AS total FROM parcelas WHERE venda_id = ? AND status = 'PAGA'",
+            "SELECT COUNT(*) AS total FROM parcelas WHERE venda_id = ? AND COALESCE(valor_pago, 0) > 0",
             (venda_id,),
         ).fetchone()["total"]
 
         if pagas > 0 and not forcar:
             raise HTTPException(
                 status_code=409,
-                detail="Esta venda possui parcelas pagas. Envie ?forcar=true para confirmar a exclusão.",
+                detail="Esta venda possui pagamentos registrados. Envie ?forcar=true para confirmar a exclusão.",
             )
 
         cur = conn.execute("DELETE FROM vendas WHERE id = ?", (venda_id,))
@@ -414,9 +798,11 @@ def excluir_venda(venda_id: int, forcar: bool = False):
 @app.get("/parcelas")
 def listar_parcelas(status: Optional[str] = None, busca: Optional[str] = None):
     query = """
-        SELECT p.*, v.produto, v.tipo_compra, v.cliente_id,
+        SELECT p.*, v.produto, v.tipo_compra, v.cliente_id, v.valor_total AS venda_valor_total,
                c.nome AS cliente_nome, c.cpf AS cliente_cpf,
-               c.telefone AS cliente_telefone, c.observacao AS cliente_observacao
+               c.telefone AS cliente_telefone, c.email AS cliente_email,
+               c.observacao AS cliente_observacao,
+               ROUND(p.valor_original + COALESCE(p.juros_multa, 0) - COALESCE(p.valor_pago, 0), 2) AS saldo_total
         FROM parcelas p
         JOIN vendas v ON v.id = p.venda_id
         JOIN clientes c ON c.id = v.cliente_id
@@ -438,22 +824,81 @@ def listar_parcelas(status: Optional[str] = None, busca: Optional[str] = None):
         return [dict(r) for r in rows]
 
 
+def calcular_encargos(base: float, vencimento: date, data_ref: date, multa_pct: float, juros_mes_pct: float) -> dict:
+    """Multa única + juros simples pró-rata por dia (mês de 30 dias) sobre o saldo em atraso."""
+    dias = (data_ref - vencimento).days
+    if dias <= 0 or base <= 0:
+        return {"dias_atraso": max(dias, 0), "multa": 0.0, "juros": 0.0, "total": 0.0}
+    multa = round(base * multa_pct / 100.0, 2)
+    juros = round(base * (juros_mes_pct / 100.0) / 30.0 * dias, 2)
+    return {"dias_atraso": dias, "multa": multa, "juros": juros, "total": round(multa + juros, 2)}
+
+
+@app.get("/parcelas/{parcela_id}/encargos")
+def encargos_parcela(parcela_id: int, data: Optional[date] = None):
+    data_ref = data or date.today()
+    with get_conn() as conn:
+        p = conn.execute("SELECT * FROM parcelas WHERE id = ?", (parcela_id,)).fetchone()
+        cfg = conn.execute(
+            "SELECT multa_percentual, juros_mensal_percentual FROM config_loja WHERE id = 1"
+        ).fetchone()
+    if not p:
+        raise HTTPException(status_code=404, detail="Parcela não encontrada.")
+
+    ja_cobrado = round(float(p["juros_multa"] or 0), 2)
+    pago = round(float(p["valor_pago"] or 0), 2)
+    saldo_principal = max(0.0, round(float(p["valor_original"]) - pago, 2))
+    multa_pct = float(cfg["multa_percentual"] if cfg["multa_percentual"] is not None else 2.0)
+    juros_pct = float(cfg["juros_mensal_percentual"] if cfg["juros_mensal_percentual"] is not None else 1.0)
+    venc = date.fromisoformat(p["vencimento"])
+
+    if ja_cobrado > 0:
+        # encargos já foram lançados em um pagamento parcial anterior: não cobra de novo
+        calc = {"dias_atraso": max((data_ref - venc).days, 0), "multa": 0.0, "juros": 0.0, "total": 0.0}
+    else:
+        calc = calcular_encargos(saldo_principal, venc, data_ref, multa_pct, juros_pct)
+
+    saldo_atual = round(float(p["valor_original"]) + ja_cobrado - pago, 2)
+    return {
+        **calc,
+        "multa_percentual": multa_pct,
+        "juros_mensal_percentual": juros_pct,
+        "ja_cobrado": ja_cobrado,
+        "saldo_atual": saldo_atual,
+        "saldo_com_encargos": round(max(0.0, saldo_atual) + calc["total"], 2),
+    }
+
+
 @app.patch("/parcelas/{parcela_id}/pagar")
 def registrar_pagamento(parcela_id: int, dados: PagamentoIn):
     with get_conn() as conn:
         parcela = conn.execute("SELECT * FROM parcelas WHERE id = ?", (parcela_id,)).fetchone()
         if not parcela:
             raise HTTPException(status_code=404, detail="Parcela não encontrada.")
+        if parcela["status"] == "PAGA":
+            raise HTTPException(status_code=409, detail="Esta parcela já está paga.")
 
-        novo_pago = round((parcela["valor_pago"] or 0) + dados.valor_pago, 2)
-        total_devido = round(parcela["valor_original"] + dados.juros_multa, 2)
-        novo_status = "PAGA" if novo_pago >= total_devido else "PARCIAL"
+        juros_acum = round(float(parcela["juros_multa"] or 0) + dados.juros_multa, 2)
+        novo_pago = round(float(parcela["valor_pago"] or 0) + dados.valor_pago, 2)
+        total_devido = round(float(parcela["valor_original"]) + juros_acum, 2)
+
+        if novo_pago > total_devido + 0.009:
+            saldo = total_devido - float(parcela["valor_pago"] or 0)
+            raise HTTPException(
+                status_code=400,
+                detail=f"O valor pago passa do saldo da parcela (saldo: R$ {saldo:.2f}).",
+            )
+        novo_status = "PAGA" if novo_pago >= total_devido - 0.009 else "PARCIAL"
 
         conn.execute(
             """UPDATE parcelas
                SET valor_pago = ?, juros_multa = ?, status = ?, data_pagamento = ?
                WHERE id = ?""",
-            (novo_pago, dados.juros_multa, novo_status, dados.data_pagamento.isoformat(), parcela_id),
+            (novo_pago, juros_acum, novo_status, dados.data_pagamento.isoformat(), parcela_id),
+        )
+        conn.execute(
+            "INSERT INTO pagamentos (parcela_id, valor, juros_multa, data_pagamento) VALUES (?, ?, ?, ?)",
+            (parcela_id, dados.valor_pago, dados.juros_multa, dados.data_pagamento.isoformat()),
         )
         return {"id": parcela_id, "status": novo_status, "valor_pago": novo_pago}
 
@@ -471,7 +916,9 @@ def registrar_aviso(parcela_id: int, canal: str = "WHATSAPP"):
         return {"id": parcela_id, "avisado_em": agora, "canal": canal.upper()}
 
 
-# ---------- Rotas de Agendamento de Estoque / Galpão ----------
+# ---------------------------------------------------------------------------
+# Agendamento de estoque / galpão
+# ---------------------------------------------------------------------------
 
 @app.get("/galpao/agendamentos")
 def listar_agendamentos_galpao(
@@ -553,19 +1000,22 @@ def excluir_agendamento_galpao(agendamento_id: int):
         return {"mensagem": "Agendamento excluído com sucesso."}
 
 
-# ---------- Relatórios, Extrato e Backup ----------
+# ---------------------------------------------------------------------------
+# Relatórios e extrato
+# ---------------------------------------------------------------------------
 
 @app.get("/relatorios/mensal")
 def relatorio_mensal(ano_mes: str):
     """Ex.: ano_mes = '2026-11'"""
+    if not re.fullmatch(r"\d{4}-\d{2}", ano_mes or ""):
+        raise HTTPException(status_code=400, detail="Mês inválido. Use o formato AAAA-MM.")
     with get_conn() as conn:
         recebido = conn.execute(
             """
-            SELECT COALESCE(SUM(valor_pago), 0) AS total_recebido,
+            SELECT COALESCE(SUM(valor), 0) AS total_recebido,
                    COALESCE(SUM(juros_multa), 0) AS total_juros
-            FROM parcelas
-            WHERE data_pagamento IS NOT NULL
-              AND strftime('%Y-%m', data_pagamento) = ?
+            FROM pagamentos
+            WHERE strftime('%Y-%m', data_pagamento) = ?
             """,
             (ano_mes,),
         ).fetchone()
@@ -575,8 +1025,10 @@ def relatorio_mensal(ano_mes: str):
             SELECT c.id AS cliente_id,
                    c.nome AS cliente_nome,
                    c.telefone,
-                   COALESCE(SUM(CASE WHEN p.status != 'PAGA' THEN p.valor_original - COALESCE(p.valor_pago, 0) ELSE 0 END), 0) AS saldo_aberto,
-                   COALESCE(SUM(CASE WHEN p.status != 'PAGA' AND date(p.vencimento) < date('now', 'localtime') THEN p.valor_original - COALESCE(p.valor_pago, 0) ELSE 0 END), 0) AS valor_atrasado
+                   COALESCE(SUM(CASE WHEN p.status != 'PAGA'
+                       THEN p.valor_original + COALESCE(p.juros_multa, 0) - COALESCE(p.valor_pago, 0) ELSE 0 END), 0) AS saldo_aberto,
+                   COALESCE(SUM(CASE WHEN p.status != 'PAGA' AND date(p.vencimento) < date('now', 'localtime')
+                       THEN p.valor_original + COALESCE(p.juros_multa, 0) - COALESCE(p.valor_pago, 0) ELSE 0 END), 0) AS valor_atrasado
             FROM clientes c
             LEFT JOIN vendas v ON v.cliente_id = c.id
             LEFT JOIN parcelas p ON p.venda_id = v.id
@@ -603,7 +1055,8 @@ def extrato_cliente(cliente_id: int):
 
         parcelas_cli = conn.execute(
             """
-            SELECT p.*, v.produto, v.tipo_compra, v.valor_total AS venda_valor_total
+            SELECT p.*, v.produto, v.tipo_compra, v.valor_total AS venda_valor_total,
+                   ROUND(p.valor_original + COALESCE(p.juros_multa, 0) - COALESCE(p.valor_pago, 0), 2) AS saldo_total
             FROM parcelas p
             JOIN vendas v ON v.id = p.venda_id
             WHERE v.cliente_id = ?
@@ -618,10 +1071,97 @@ def extrato_cliente(cliente_id: int):
         }
 
 
+# ---------------------------------------------------------------------------
+# Backup
+# ---------------------------------------------------------------------------
+
+@app.get("/backup/status")
+def backup_status():
+    arquivos = sorted(BACKUP_DIR.glob("crediario_*.db"))
+    return {
+        "pasta_local": str(BACKUP_DIR),
+        "quantidade": len(arquivos),
+        "ultimo_local": ULTIMO_BACKUP["local"],
+        "ultimo_extra": ULTIMO_BACKUP["extra"],
+        "erro_extra": ULTIMO_BACKUP["erro_extra"],
+        "pasta_extra": _pasta_backup_extra(),
+    }
+
+
+@app.post("/backup/agora")
+def backup_agora():
+    backup_automatico()
+    return backup_status()
+
+
+@app.get("/backup/baixar-db")
+def baixar_backup_db():
+    nome = f"backup_crediario_{datetime.now().strftime('%Y-%m-%d_%H%M')}.db"
+    tmp = DATA_DIR / "download_tmp.db"
+    copiar_banco(tmp)
+    return FileResponse(
+        tmp, media_type="application/octet-stream", filename=nome,
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@app.post("/backup/restaurar-db")
+async def restaurar_backup_db(request: Request):
+    dados = await request.body()
+    if len(dados) < 1024 or not dados.startswith(b"SQLite format 3"):
+        raise HTTPException(status_code=400, detail="Arquivo inválido: não é um backup (.db) do sistema.")
+
+    tmp = DATA_DIR / "restaurar_tmp.db"
+    tmp.write_bytes(dados)
+    try:
+        chk = sqlite3.connect(str(tmp))
+        try:
+            tabelas = {r[0] for r in chk.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+            if not {"clientes", "vendas", "parcelas"}.issubset(tabelas):
+                raise HTTPException(status_code=400, detail="Este arquivo não é um backup do sistema de crediário.")
+            if chk.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+                raise HTTPException(status_code=400, detail="O arquivo de backup está corrompido.")
+        finally:
+            chk.close()
+
+        stamp = datetime.now().strftime("%Y-%m-%d_%H%M%S")
+        copiar_banco(BACKUP_DIR / f"antes_restaurar_{stamp}.db")
+
+        with get_conn() as conn:
+            row = conn.execute("SELECT senha_hash, senha_salt FROM config_loja WHERE id = 1").fetchone()
+            cred = (row["senha_hash"], row["senha_salt"]) if row else (None, None)
+
+        src = sqlite3.connect(str(tmp))
+        dst = sqlite3.connect(DB_PATH, timeout=15)
+        try:
+            src.backup(dst)
+        finally:
+            dst.close()
+            src.close()
+
+        init_db()
+        with get_conn() as conn:
+            conn.execute("UPDATE config_loja SET senha_hash = ?, senha_salt = ? WHERE id = 1", cred)
+    finally:
+        try:
+            tmp.unlink()
+        except Exception:
+            pass
+    return {"mensagem": "Backup restaurado com sucesso."}
+
+
 @app.post("/backup/importar")
 def importar_backup(payload: dict = Body(...)):
-    clientes_in = payload.get("clientes", [])
-    parcelas_in = payload.get("parcelas", [])
+    """Importa backup .json (formato antigo ou novo). Faz uma cópia de segurança antes."""
+    clientes_in = payload.get("clientes", []) or []
+    parcelas_in = payload.get("parcelas", []) or []
+    agend_in = payload.get("agendamentos_galpao")
+    cfg_in = payload.get("config_loja")
+
+    if not isinstance(clientes_in, list) or not isinstance(parcelas_in, list):
+        raise HTTPException(status_code=400, detail="Arquivo de backup inválido.")
+
+    copiar_banco(BACKUP_DIR / f"antes_importar_{datetime.now().strftime('%Y-%m-%d_%H%M%S')}.db")
 
     with get_conn() as conn:
         conn.execute("DELETE FROM parcelas")
@@ -630,38 +1170,41 @@ def importar_backup(payload: dict = Body(...)):
 
         mapa_clientes = {}
         for c in clientes_in:
+            cpf = (c.get("cpf") or "").strip() or None
             cur = conn.execute(
                 """INSERT INTO clientes (nome, cpf, telefone, email, observacao)
                    VALUES (?, ?, ?, ?, ?)""",
-                (c.get("nome"), c.get("cpf"), c.get("telefone", ""), c.get("email"), c.get("observacao")),
+                (c.get("nome"), cpf, c.get("telefone", ""), c.get("email"), c.get("observacao")),
             )
             if c.get("id") is not None:
                 mapa_clientes[c["id"]] = cur.lastrowid
 
-        vendas_map = {}
+        # agrupa parcelas por venda para recalcular o valor total corretamente
+        grupos: dict = {}
         for p in parcelas_in:
-            vid_antigo = p.get("venda_id")
-            if vid_antigo not in vendas_map:
-                cid_novo = mapa_clientes.get(p.get("cliente_id"))
-                if not cid_novo and clientes_in:
-                    cid_novo = conn.execute("SELECT id FROM clientes LIMIT 1").fetchone()["id"]
-                if not cid_novo:
-                    continue
-                cur_v = conn.execute(
-                    """INSERT INTO vendas (cliente_id, produto, tipo_compra, valor_total, qtd_parcelas)
-                       VALUES (?, ?, ?, ?, ?)""",
-                    (
-                        cid_novo,
-                        p.get("produto", "Item importado"),
-                        p.get("tipo_compra", "Crediário Próprio"),
-                        p.get("venda_valor_total") or p.get("valor_original", 0),
-                        p.get("total_parcelas", 1),
-                    ),
-                )
-                vendas_map[vid_antigo] = cur_v.lastrowid
+            grupos.setdefault(p.get("venda_id"), []).append(p)
 
-            vid_novo = vendas_map.get(vid_antigo)
-            if vid_novo:
+        for _vid_antigo, lista in grupos.items():
+            primeira = lista[0]
+            cid_novo = mapa_clientes.get(primeira.get("cliente_id"))
+            if not cid_novo:
+                continue
+            valor_total = primeira.get("venda_valor_total") or round(
+                sum(float(x.get("valor_original", 0) or 0) for x in lista), 2
+            )
+            cur_v = conn.execute(
+                """INSERT INTO vendas (cliente_id, produto, tipo_compra, valor_total, qtd_parcelas)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (
+                    cid_novo,
+                    primeira.get("produto", "Item importado"),
+                    primeira.get("tipo_compra", "Crediário Próprio"),
+                    valor_total,
+                    primeira.get("total_parcelas", len(lista)),
+                ),
+            )
+            vid_novo = cur_v.lastrowid
+            for p in lista:
                 conn.execute(
                     """INSERT INTO parcelas
                        (venda_id, numero_parcela, total_parcelas, vencimento, valor_original,
@@ -681,5 +1224,35 @@ def importar_backup(payload: dict = Body(...)):
                         p.get("canal_aviso"),
                     ),
                 )
+
+        if isinstance(agend_in, list):
+            conn.execute("DELETE FROM agendamentos_galpao")
+            for a in agend_in:
+                if a.get("tipo") not in ("chegada", "entrega") or not a.get("item") or not a.get("data_prevista"):
+                    continue
+                conn.execute(
+                    """INSERT INTO agendamentos_galpao
+                       (tipo, item, quantidade, data_prevista, referencia, status, observacao)
+                       VALUES (?, ?, ?, ?, ?, ?, ?)""",
+                    (
+                        a["tipo"], a["item"], max(1, int(a.get("quantidade") or 1)), a["data_prevista"],
+                        a.get("referencia") or "",
+                        a.get("status") if a.get("status") in ("pendente", "concluido", "cancelado") else "pendente",
+                        a.get("observacao") or "",
+                    ),
+                )
+
+        if isinstance(cfg_in, dict) and cfg_in.get("nome_loja"):
+            conn.execute(
+                """UPDATE config_loja SET nome_loja = ?, logo_base64 = ?, qrcode_base64 = ?,
+                          chave_pix = ?, recebedor_pix = ?, cidade_pix = ? WHERE id = 1""",
+                (
+                    cfg_in.get("nome_loja"), cfg_in.get("logo_base64") or "", cfg_in.get("qrcode_base64") or "",
+                    cfg_in.get("chave_pix") or "", (cfg_in.get("recebedor_pix") or "JS ARAUJO LTDA").upper(),
+                    (cfg_in.get("cidade_pix") or "COARI").upper(),
+                ),
+            )
+
+        _preencher_pagamentos(conn)
 
     return {"mensagem": "Backup importado com sucesso."}

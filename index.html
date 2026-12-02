@@ -4,6 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>JS ARAÚJO LTDA – Sistema de Gestão</title>
+  <meta name="theme-color" content="#0b2a63" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/icones/icone_32.png" />
+  <link rel="icon" type="image/png" sizes="48x48" href="/icones/icone_48.png" />
+  <link rel="icon" type="image/png" sizes="64x64" href="/icones/icone_64.png" />
+  <link rel="icon" type="image/png" sizes="128x128" href="/icones/icone_128.png" />
+  <link rel="icon" type="image/png" sizes="256x256" href="/icones/icone_256.png" />
   <style>
     :root {
       --navy: #0f172a;
@@ -516,10 +522,11 @@
     @media (prefers-reduced-motion: reduce) { .eletro { animation:none; } }
     /* ===== Desempenho do login ===== */
     .login-anim { contain: strict; }
-    .eletro { will-change: transform; animation: flutuar 24s linear infinite; }
+    .eletro { will-change: auto; animation: flutuar 24s linear infinite; animation-play-state: paused; }
+    .login-backdrop.anim-on .eletro { will-change: transform; animation-play-state: running; }
     @keyframes flutuar { 0%,100% { transform: translate3d(0,0,0); } 50% { transform: translate3d(0,-22px,0); } }
     .login-box { box-shadow: 0 0 0 1px rgba(255,255,255,.25); }
-    .login-backdrop.pausado .eletro, .login-backdrop.sem-anim .eletro { animation-play-state: paused; }
+    .login-backdrop.pausado .eletro, .login-backdrop.sem-anim .eletro { animation-play-state: paused !important; }
     .login-backdrop.sem-anim .login-anim { display: none; }
     /* ===== Menu lateral recolhido: abre ao passar o mouse, fecha ao sair ===== */
     body { padding-left: 68px; }
@@ -2203,7 +2210,7 @@
       const contar = (t) => {
         frames++;
         if (t - ini < 800) requestAnimationFrame(contar);
-        else if (frames / ((t - ini) / 1000) < 35) bg.classList.add("sem-anim");
+        else if (frames / ((t - ini) / 1000) >= 50) bg.classList.add("anim-on");  // só anima em computador rápido
       };
       requestAnimationFrame(contar);
       let tmr;
@@ -2284,6 +2291,7 @@
     async function encerrarSistema() {
       if (!confirm("Sair do programa? Será feito um backup automático antes de fechar.")) return;
       try { await apiFetch("/sistema/encerrar", { method: "POST" }); } catch (err) { /* ignora */ }
+      try { window.close(); } catch (err) { /* ignora */ }
       document.body.innerHTML = '<div style="margin:auto;text-align:center;padding:40px;"><h2>Sistema encerrado</h2><p style="margin-top:10px;">Você já pode fechar esta aba. Para voltar, abra o atalho do sistema na Área de Trabalho.</p></div>';
     }
 

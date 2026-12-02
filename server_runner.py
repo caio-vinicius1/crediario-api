@@ -2,6 +2,7 @@ import os
 import sys
 import threading
 import time
+import subprocess
 import traceback
 import urllib.request
 import webbrowser
@@ -23,6 +24,15 @@ if sys.stdout is None or sys.stderr is None:
         pass
 
 import socket  # noqa: E402
+
+# Janela (Edge WebView2): desliga a aceleração de vídeo por padrão. Em notebooks com vídeo integrado ela
+# costuma travar a janela ao mover/redimensionar. Para comparar, crie o arquivo usar_gpu.txt na pasta
+# %LOCALAPPDATA%\\CrediarioJS (então a aceleração fica ligada).
+if not (_LOG_DIR / "usar_gpu.txt").exists():
+    os.environ.setdefault(
+        "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
+        "--disable-gpu --disable-gpu-compositing --disable-features=CalculateNativeWinOcclusion",
+    )
 
 _T0 = time.time()
 
@@ -83,6 +93,117 @@ def porta_livre(porta: int) -> bool:
             return True
         except OSError:
             return False
+
+
+_PORTA_TRAVA = 47653
+_trava = None
+
+
+def adquirir_trava() -> bool:
+    """Só uma cópia do programa por vez (inclusive enquanto ela ainda está abrindo)."""
+    global _trava
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        s.bind(("127.0.0.1", _PORTA_TRAVA))
+        _trava = s  # mantém aberto até o processo terminar
+        return True
+    except OSError:
+        s.close()
+        return False
+
+
+def achar_edge():
+    forcado = os.environ.get("CREDIARIO_EDGE")  # usado em testes
+    if forcado:
+        return forcado
+    for var in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"):
+        base = os.environ.get(var)
+        if base:
+            caminho = os.path.join(base, "Microsoft", "Edge", "Application", "msedge.exe")
+            if os.path.exists(caminho):
+                return caminho
+    return None
+
+
+def _comando_edge(edge: str, url: str):
+    return [edge, f"--app={url}", f"--user-data-dir={_LOG_DIR / 'edge_perfil'}", "--window-size=1280,800",
+            "--no-first-run", "--no-default-browser-check", "--disable-sync", "--disable-save-password-bubble",
+            "--disable-features=Translate,msEdgeShopping,msEdgeSidebarV2"]
+
+
+def _pasta_app() -> Path:
+    return Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
+
+
+def aplicar_icone_janela(proc, ico: Path):
+    """Aplica à janela do Edge o ícone .ico de alta qualidade (a barra de tarefas usa um ícone pequeno e borrado)."""
+    if os.name != "nt" or not ico.exists():
+        return
+    try:
+        import ctypes
+        from ctypes import wintypes
+        u = ctypes.windll.user32
+        u.LoadImageW.argtypes = [wintypes.HINSTANCE, wintypes.LPCWSTR, wintypes.UINT, ctypes.c_int, ctypes.c_int, wintypes.UINT]
+        u.LoadImageW.restype = wintypes.HANDLE
+        u.SendMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+        carregar = lambda tam: u.LoadImageW(None, str(ico), 1, tam, tam, 0x10)  # IMAGE_ICON, LR_LOADFROMFILE
+        pequeno = carregar(u.GetSystemMetrics(49) or 16)   # SM_CXSMICON (ícone da barra de título)
+        grande = carregar(64)                              # ícone da barra de tarefas (o Windows reduz com qualidade)
+        if not pequeno or not grande:
+            return
+        enum_proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+
+        def aplicar(hwnd, _):
+            pid = wintypes.DWORD(0)
+            u.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+            if pid.value == proc.pid and u.IsWindowVisible(hwnd):
+                nome = ctypes.create_unicode_buffer(64)
+                u.GetClassNameW(hwnd, nome, 64)
+                if nome.value.startswith("Chrome_WidgetWin"):
+                    u.SendMessageW(hwnd, 0x80, 0, pequeno)  # WM_SETICON / ICON_SMALL
+                    u.SendMessageW(hwnd, 0x80, 1, grande)   # WM_SETICON / ICON_BIG
+            return True
+
+        cb = enum_proc(aplicar)
+        inicio = time.time()
+        while proc.poll() is None:
+            u.EnumWindows(cb, 0)
+            time.sleep(1.0 if time.time() - inicio < 40 else 10.0)  # o Edge pode trocar o ícone; reaplica
+    except Exception:
+        try:
+            (_LOG_DIR / "icone_erro.txt").write_text(traceback.format_exc(), encoding="utf-8")
+        except Exception:
+            pass
+
+
+def abrir_edge_app(porta: int, esperar: bool = True) -> bool:
+    """Abre o sistema numa janela do Edge sem barra de endereço (inicia muito mais rápido que o pywebview)."""
+    edge = achar_edge()
+    if not edge:
+        return False
+    try:
+        inicio = time.time()
+        proc = subprocess.Popen(_comando_edge(edge, f"http://127.0.0.1:{porta}"))
+        marcar("janela do Edge aberta")
+        threading.Thread(target=aplicar_icone_janela, args=(proc, _pasta_app() / "icones" / "icone.ico"), daemon=True).start()
+        if not esperar:
+            return True
+        proc.wait()  # fica aqui até a janela ser fechada
+        if time.time() - inicio < 3:
+            # o Edge repassou a janela a outro processo e terminou: não dá para saber quando fecha
+            marcar("Edge repassou a janela; aguardando 'Sair do programa'")
+            while True:
+                time.sleep(3600)
+        sair()
+        return True
+    except SystemExit:
+        raise
+    except Exception:
+        try:
+            (_LOG_DIR / "janela_erro.txt").write_text(traceback.format_exc(), encoding="utf-8")
+        except Exception:
+            pass
+        return False
 
 
 def carregar_backend(porta: int):
@@ -208,14 +329,24 @@ if __name__ == "__main__":
             if instancia_rodando(p):
                 if MODO_NAVEGADOR:
                     webbrowser.open(f"http://127.0.0.1:{p}")
-                else:
+                elif not abrir_edge_app(p, esperar=False):
                     mensagem("O sistema já está aberto. Procure a janela do Crediário JS na barra de tarefas.")
                 sys.exit(0)
+
+        if not adquirir_trava():
+            mensagem("O sistema já está abrindo. Aguarde alguns segundos, a janela vai aparecer.")
+            sys.exit(0)
 
         porta = next((p for p in PORTAS if porta_livre(p)), None)
         if porta is None:
             mensagem("Não foi possível iniciar o sistema: as portas 8000 a 8010 estão ocupadas.\nFeche outros programas e tente novamente.", 0x10)
             sys.exit(1)
+
+        # Padrão: janela do Edge em modo aplicativo. Alternativas: --janela (pywebview) e --navegador.
+        if not MODO_NAVEGADOR and "--janela" not in sys.argv:
+            carregar_backend(porta)
+            if abrir_edge_app(porta):
+                sys.exit(0)
 
         if not MODO_NAVEGADOR:
             # carrega o sistema em paralelo com a abertura da janela (economiza ~1-2 s)

@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field, field_validator
 
 segno = None  # importado sob demanda em qrcode_data_uri()
 
-APP_VERSION = "1.6.0"
+APP_VERSION = "1.6.5"
 
 if getattr(sys, "frozen", False):
     APP_DIR = Path(sys.executable).resolve().parent
@@ -287,7 +287,7 @@ app = FastAPI(title="API Crediário", version=APP_VERSION, lifespan=lifespan)
 COOKIE_SESSAO = "crediario_sessao"
 SESSAO_HORAS = 12
 HOSTS_PERMITIDOS = {"127.0.0.1", "localhost"}
-ROTAS_PUBLICAS = {"/", "/ping", "/marca", "/auth/status", "/auth/login", "/auth/definir-senha", "/favicon.ico"}
+ROTAS_PUBLICAS = {"/", "/ping", "/marca", "/favicon.png", "/auth/status", "/auth/login", "/auth/definir-senha", "/favicon.ico"}
 SESSOES: dict = {}
 TENTATIVAS = {"falhas": 0, "bloqueado_ate": 0.0}
 
@@ -334,7 +334,7 @@ async def protecao(request: Request, call_next):
         if urlparse(origin).netloc.lower() != (request.headers.get("host") or "").lower():
             return JSONResponse({"detail": "Origem não permitida."}, status_code=403)
 
-    if request.url.path in ROTAS_PUBLICAS:
+    if request.url.path in ROTAS_PUBLICAS or request.url.path.startswith("/icones/"):
         return await call_next(request)
 
     if not _sessao_valida(request.cookies.get(COOKIE_SESSAO)):
@@ -362,6 +362,32 @@ def marca():
     with get_conn() as conn:
         row = conn.execute("SELECT nome_loja, logo_base64 FROM config_loja WHERE id = 1").fetchone()
         return {"nome_loja": row["nome_loja"], "logo_base64": row["logo_base64"] or ""} if row else {}
+
+
+@app.get("/icones/icone_{tam}.png")
+def icone_app(tam: int):
+    """Ícones quadrados (janela e barra de tarefas)."""
+    if tam in (32, 48, 64, 128, 256):
+        for pasta in (BASE_DIR, Path(__file__).resolve().parent):
+            arq = pasta / "icones" / f"icone_{tam}.png"
+            if arq.exists():
+                return FileResponse(arq, media_type="image/png", headers={"Cache-Control": "max-age=86400"})
+    return Response(status_code=404)
+
+
+@app.get("/favicon.png")
+def favicon():
+    import base64
+    with get_conn() as conn:
+        row = conn.execute("SELECT logo_base64 FROM config_loja WHERE id = 1").fetchone()
+    logo = (row["logo_base64"] if row else "") or ""
+    if "," in logo:
+        try:
+            return Response(content=base64.b64decode(logo.split(",", 1)[1]), media_type="image/png",
+                            headers={"Cache-Control": "max-age=3600"})
+        except Exception:
+            pass
+    return Response(status_code=404)
 
 
 @app.get("/auth/status")

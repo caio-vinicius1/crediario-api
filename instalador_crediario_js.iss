@@ -1,7 +1,7 @@
 ; Script do Inno Setup para JS ARAÚJO LTDA - Sistema de Gestão
 
 #define MyAppName "Crediario JS Araujo LTDA"
-#define MyAppVersion "1.6.0"
+#define MyAppVersion "1.6.5"
 #define MyAppPublisher "JS ARAÚJO LTDA"
 #define MyAppExeName "CrediarioJS.exe"
 #define DistDir "dist"
@@ -21,6 +21,7 @@ Compression=lzma
 SolidCompression=yes
 WizardStyle=modern
 SetupIconFile=icone.ico
+CloseApplications=no
 
 [Languages]
 Name: "brazilianportuguese"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
@@ -31,6 +32,7 @@ Name: "desktopicon"; Description: "Criar atalho na &Área de Trabalho"; GroupDes
 [Files]
 Source: "{#DistDir}\CrediarioJS\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "index.html"; DestDir: "{app}"; Flags: ignoreversion
+Source: "icones\*"; DestDir: "{app}\icones"; Flags: ignoreversion
 Source: "{#DistDir}\crediario.db"; DestDir: "{app}"; Flags: onlyifdoesntexist skipifsourcedoesntexist
 
 [Icons]
@@ -40,3 +42,23 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDi
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Description: "Iniciar {#MyAppName} agora"; Flags: nowait postinstall skipifsilent
+
+[UninstallRun]
+Filename: "{sys}\taskkill.exe"; Parameters: "/F /T /IM {#MyAppExeName}"; Flags: runhidden; RunOnceId: "EncerrarCrediarioJS"
+
+[Code]
+// O programa roda sem janela própria (a janela é do Edge), então o Windows não consegue fechá-lo sozinho.
+// Encerramos o processo antes de atualizar os arquivos (os dados ficam no banco e nos backups automáticos).
+procedure EncerrarPrograma();
+var
+  ResultCode: Integer;
+begin
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM {#MyAppExeName}', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Sleep(1200);
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  EncerrarPrograma();
+  Result := '';
+end;

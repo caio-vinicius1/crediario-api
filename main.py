@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field, field_validator
 
 segno = None  # importado sob demanda em qrcode_data_uri()
 
-APP_VERSION = "1.6.0"
+APP_VERSION = "1.6.5"
 
 if getattr(sys, "frozen", False):
     APP_DIR = Path(sys.executable).resolve().parent
@@ -178,6 +178,25 @@ def init_db():
             WHERE id = 1
         """)
         _preencher_pagamentos(conn)
+        conn.executescript("""
+        CREATE TABLE IF NOT EXISTS mensagens_modelos (
+            tipo TEXT PRIMARY KEY,
+            corpo TEXT NOT NULL,
+            atualizado_em DATETIME DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE IF NOT EXISTS mensagens_historico (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            criado_em DATETIME DEFAULT (datetime('now', 'localtime')),
+            parcela_id INTEGER,
+            cliente_id INTEGER,
+            cliente_nome TEXT,
+            telefone TEXT,
+            tipo TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'PREPARADA',
+            mensagem TEXT,
+            erro TEXT
+        );
+        """)
 
 
 # ---------------------------------------------------------------------------
@@ -268,7 +287,7 @@ app = FastAPI(title="API Crediário", version=APP_VERSION, lifespan=lifespan)
 COOKIE_SESSAO = "crediario_sessao"
 SESSAO_HORAS = 12
 HOSTS_PERMITIDOS = {"127.0.0.1", "localhost"}
-ROTAS_PUBLICAS = {"/", "/ping", "/marca", "/auth/status", "/auth/login", "/auth/definir-senha", "/favicon.ico"}
+ROTAS_PUBLICAS = {"/", "/ping", "/marca", "/favicon.png", "/auth/status", "/auth/login", "/auth/definir-senha", "/favicon.ico"}
 SESSOES: dict = {}
 TENTATIVAS = {"falhas": 0, "bloqueado_ate": 0.0}
 
@@ -315,7 +334,7 @@ async def protecao(request: Request, call_next):
         if urlparse(origin).netloc.lower() != (request.headers.get("host") or "").lower():
             return JSONResponse({"detail": "Origem não permitida."}, status_code=403)
 
-    if request.url.path in ROTAS_PUBLICAS:
+    if request.url.path in ROTAS_PUBLICAS or request.url.path.startswith("/icones/"):
         return await call_next(request)
 
     if not _sessao_valida(request.cookies.get(COOKIE_SESSAO)):
@@ -343,6 +362,32 @@ def marca():
     with get_conn() as conn:
         row = conn.execute("SELECT nome_loja, logo_base64 FROM config_loja WHERE id = 1").fetchone()
         return {"nome_loja": row["nome_loja"], "logo_base64": row["logo_base64"] or ""} if row else {}
+
+
+@app.get("/icones/icone_{tam}.png")
+def icone_app(tam: int):
+    """Ícones quadrados (janela e barra de tarefas)."""
+    if tam in (32, 48, 64, 128, 256):
+        for pasta in (BASE_DIR, Path(__file__).resolve().parent):
+            arq = pasta / "icones" / f"icone_{tam}.png"
+            if arq.exists():
+                return FileResponse(arq, media_type="image/png", headers={"Cache-Control": "max-age=86400"})
+    return Response(status_code=404)
+
+
+@app.get("/favicon.png")
+def favicon():
+    import base64
+    with get_conn() as conn:
+        row = conn.execute("SELECT logo_base64 FROM config_loja WHERE id = 1").fetchone()
+    logo = (row["logo_base64"] if row else "") or ""
+    if "," in logo:
+        try:
+            return Response(content=base64.b64decode(logo.split(",", 1)[1]), media_type="image/png",
+                            headers={"Cache-Control": "max-age=3600"})
+        except Exception:
+            pass
+    return Response(status_code=404)
 
 
 @app.get("/auth/status")
@@ -1074,6 +1119,219 @@ def extrato_cliente(cliente_id: int):
 # ---------------------------------------------------------------------------
 # Backup
 # ---------------------------------------------------------------------------
+
+# ---------------------------------------------------------------------------
+# Mensagens de WhatsApp (modelos, prévia e histórico)
+# ---------------------------------------------------------------------------
+
+SEP = "━━━━━━━━━━━━━━━━━━"
+_RODAPE = "Atenciosamente,\n*{{empresa}}*"
+_PIX = "@@\n*PAGAMENTO VIA PIX*\nChave Pix: *{{chave_pix}}*\nPix Copia e Cola:\n{{pix_copia_cola}}\n@@\n"
+MODELOS_PADRAO = {
+    "lembrete": ("Lembrete de vencimento",
+        "*{{empresa}}*\n@@\n*LEMBRETE DE VENCIMENTO*\n\nPrezado(a) *{{cliente}}*,\n\nInformamos que a parcela *{{parcela}}/{{total_parcelas}}* "
+        "vencerá em breve.\n\nValor: *{{valor}}*\nVencimento: *{{vencimento}}*\n" + _PIX +
+        "Caso o pagamento já tenha sido efetuado, desconsidere esta mensagem.\n\n" + _RODAPE),
+    "vencimento_hoje": ("Aviso de vencimento no dia",
+        "*{{empresa}}*\n@@\n*VENCIMENTO HOJE*\n\nPrezado(a) *{{cliente}}*,\n\nA parcela *{{parcela}}/{{total_parcelas}}* "
+        "vence *hoje*.\n\nValor: *{{valor}}*\nVencimento: *{{vencimento}}*\n" + _PIX +
+        "Agradecemos a sua atenção.\n\n" + _RODAPE),
+    "atraso": ("Aviso de parcela em atraso",
+        "*{{empresa}}*\n@@\n*PARCELA EM ATRASO*\n\nPrezado(a) *{{cliente}}*,\n\nConstatamos que a parcela *{{parcela}}/{{total_parcelas}}*, "
+        "com vencimento em *{{vencimento}}*, encontra-se em atraso há *{{dias_atraso}} dia(s)*.\n\nValor atualizado: *{{valor}}*\n"
+        "Saldo devedor total: *{{saldo_devedor}}*\n" + _PIX +
+        "Solicitamos a regularização o mais breve possível. Caso já tenha pago, envie-nos o comprovante.\n\n" + _RODAPE),
+    "confirmacao": ("Confirmação de pagamento",
+        "*{{empresa}}*\n@@\n*PAGAMENTO CONFIRMADO*\n\nPrezado(a) *{{cliente}}*,\n\nConfirmamos o recebimento da parcela "
+        "*{{parcela}}/{{total_parcelas}}*.\n\nValor pago: *{{valor}}*\nData do pagamento: *{{data_pagamento}}*\n"
+        "Saldo devedor restante: *{{saldo_devedor}}*\n@@\nAgradecemos pela confiança e pela pontualidade.\n\n" + _RODAPE),
+    "extrato": ("Envio de extrato financeiro",
+        "*{{empresa}}*\n@@\n*EXTRATO FINANCEIRO*\n\nPrezado(a) *{{cliente}}*,\n\nSegue o resumo das parcelas em aberto:\n\n"
+        "{{lista_parcelas}}\n\nSaldo devedor: *{{saldo_devedor}}*\n" + _PIX + _RODAPE),
+}
+TIPOS_MSG = list(MODELOS_PADRAO)
+PLACEHOLDERS = ["empresa", "cliente", "parcela", "total_parcelas", "valor", "vencimento", "data_pagamento",
+                "chave_pix", "pix_copia_cola", "saldo_devedor", "dias_atraso", "lista_parcelas"]
+
+
+def _brl(v) -> str:
+    return "R$ " + f"{float(v):,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def _data_br(iso) -> str:
+    return date.fromisoformat(str(iso)[:10]).strftime("%d/%m/%Y") if iso else ""
+
+
+def _corpo_modelo(conn, tipo: str) -> str:
+    row = conn.execute("SELECT corpo FROM mensagens_modelos WHERE tipo = ?", (tipo,)).fetchone()
+    return row["corpo"] if row else MODELOS_PADRAO[tipo][1]
+
+
+def _saldo_cliente(conn, cliente_id: int) -> float:
+    r = conn.execute(
+        """SELECT COALESCE(SUM(p.valor_original + COALESCE(p.juros_multa, 0) - COALESCE(p.valor_pago, 0)), 0) AS s
+           FROM parcelas p JOIN vendas v ON v.id = p.venda_id
+           WHERE v.cliente_id = ? AND p.status != 'PAGA'""", (cliente_id,)).fetchone()
+    return round(float(r["s"]), 2)
+
+
+def _montar_mensagem(tipo: str, parcela_id, cliente_id) -> dict:
+    if tipo not in MODELOS_PADRAO:
+        raise HTTPException(status_code=400, detail="Tipo de mensagem inválido.")
+    with get_conn() as conn:
+        cfg = conn.execute("SELECT * FROM config_loja WHERE id = 1").fetchone()
+        dados = {"empresa": (cfg["nome_loja"] or "").upper(), "chave_pix": cfg["chave_pix"] or "", "pix_copia_cola": "",
+                 "parcela": "", "total_parcelas": "", "valor": "", "vencimento": "", "data_pagamento": "",
+                 "dias_atraso": "0", "lista_parcelas": ""}
+        p = None
+        if tipo != "extrato":
+            if not parcela_id:
+                raise HTTPException(status_code=400, detail="Informe a parcela.")
+            p = conn.execute(
+                """SELECT p.*, v.cliente_id FROM parcelas p JOIN vendas v ON v.id = p.venda_id WHERE p.id = ?""",
+                (parcela_id,)).fetchone()
+            if not p:
+                raise HTTPException(status_code=404, detail="Parcela não encontrada.")
+            cliente_id = p["cliente_id"]
+        cli = conn.execute("SELECT * FROM clientes WHERE id = ?", (cliente_id,)).fetchone()
+        if not cli:
+            raise HTTPException(status_code=404, detail="Cliente não encontrado.")
+        dados["cliente"] = cli["nome"]
+        dados["saldo_devedor"] = _brl(_saldo_cliente(conn, cliente_id))
+        valor_pix = None
+        if p:
+            dados.update(parcela=str(p["numero_parcela"]), total_parcelas=str(p["total_parcelas"]), vencimento=_data_br(p["vencimento"]))
+            if tipo == "confirmacao":
+                pg = conn.execute("SELECT valor, data_pagamento FROM pagamentos WHERE parcela_id = ? ORDER BY id DESC LIMIT 1", (parcela_id,)).fetchone()
+                dados["valor"] = _brl(pg["valor"] if pg else (p["valor_pago"] or 0))
+                dados["data_pagamento"] = _data_br(pg["data_pagamento"] if pg else p["data_pagamento"])
+            else:
+                enc = encargos_parcela(parcela_id)  # leitura: não altera nenhum cálculo
+                valor_pix = enc["saldo_com_encargos"]
+                dados["valor"] = _brl(valor_pix)
+                dados["dias_atraso"] = str(enc["dias_atraso"])
+        else:
+            abertas = conn.execute(
+                """SELECT p.numero_parcela, p.total_parcelas, p.vencimento,
+                          p.valor_original + COALESCE(p.juros_multa, 0) - COALESCE(p.valor_pago, 0) AS saldo
+                   FROM parcelas p JOIN vendas v ON v.id = p.venda_id
+                   WHERE v.cliente_id = ? AND p.status != 'PAGA' ORDER BY p.vencimento LIMIT 24""", (cliente_id,)).fetchall()
+            dados["lista_parcelas"] = "\n".join(
+                f"• Parcela {a['numero_parcela']}/{a['total_parcelas']} — {_data_br(a['vencimento'])} — *{_brl(a['saldo'])}*" for a in abertas
+            ) or "Nenhuma parcela em aberto."
+        if tipo not in ("confirmacao",) and (cfg["chave_pix"] or ""):
+            try:
+                dados["pix_copia_cola"] = gerar_brcode_pix(cfg["chave_pix"], cfg["recebedor_pix"] or cfg["nome_loja"] or "",
+                                                          cfg["cidade_pix"] or "COARI", valor_pix, f"P{parcela_id or 0}")
+            except HTTPException:
+                pass
+        corpo = _corpo_modelo(conn, tipo).replace("@@", SEP)
+        texto = re.sub(r"\{\{(\w+)\}\}", lambda mt: str(dados.get(mt.group(1), "")), corpo)
+        digitos = re.sub(r"\D", "", cli["telefone"] or "")
+        if digitos and not (digitos.startswith("55") and len(digitos) >= 12):
+            digitos = "55" + digitos
+        return {"tipo": tipo, "mensagem": texto, "cliente_id": cliente_id, "cliente_nome": cli["nome"],
+                "parcela_id": parcela_id, "telefone": digitos, "telefone_valido": len(digitos) >= 12}
+
+
+class PreviaIn(BaseModel):
+    tipo: str
+    parcela_id: Optional[int] = None
+    cliente_id: Optional[int] = None
+
+
+class RegistroMsgIn(BaseModel):
+    tipo: str
+    parcela_id: Optional[int] = None
+    cliente_id: int
+    cliente_nome: str = ""
+    telefone: str = ""
+    mensagem: str = Field(..., min_length=1)
+    forcar: bool = False
+
+
+class StatusMsgIn(BaseModel):
+    status: Literal["ENVIADA", "FALHOU", "CANCELADA"]
+    erro: Optional[str] = None
+
+
+class ModeloIn(BaseModel):
+    corpo: str = Field(..., min_length=5, max_length=4000)
+
+
+@app.get("/mensagens/modelos")
+def listar_modelos():
+    with get_conn() as conn:
+        itens = [{"tipo": t, "titulo": MODELOS_PADRAO[t][0], "padrao": MODELOS_PADRAO[t][1].replace("@@", SEP),
+                  "corpo": _corpo_modelo(conn, t).replace("@@", SEP),
+                  "personalizado": conn.execute("SELECT 1 FROM mensagens_modelos WHERE tipo = ?", (t,)).fetchone() is not None}
+                 for t in TIPOS_MSG]
+    return {"modelos": itens, "campos": PLACEHOLDERS}
+
+
+@app.put("/mensagens/modelos/{tipo}")
+def salvar_modelo(tipo: str, dados: ModeloIn):
+    if tipo not in MODELOS_PADRAO:
+        raise HTTPException(status_code=404, detail="Modelo inexistente.")
+    with get_conn() as conn:
+        conn.execute("INSERT INTO mensagens_modelos (tipo, corpo) VALUES (?, ?) ON CONFLICT(tipo) DO UPDATE SET corpo = excluded.corpo, atualizado_em = CURRENT_TIMESTAMP",
+                     (tipo, dados.corpo))
+    return {"mensagem": "Modelo salvo."}
+
+
+@app.delete("/mensagens/modelos/{tipo}")
+def restaurar_modelo(tipo: str):
+    with get_conn() as conn:
+        conn.execute("DELETE FROM mensagens_modelos WHERE tipo = ?", (tipo,))
+    return {"mensagem": "Modelo padrão restaurado."}
+
+
+@app.post("/mensagens/previa")
+def previa_mensagem(dados: PreviaIn):
+    return _montar_mensagem(dados.tipo, dados.parcela_id, dados.cliente_id)
+
+
+@app.post("/mensagens/registrar", status_code=201)
+def registrar_mensagem(dados: RegistroMsgIn):
+    if dados.tipo not in MODELOS_PADRAO:
+        raise HTTPException(status_code=400, detail="Tipo de mensagem inválido.")
+    with get_conn() as conn:
+        if not dados.forcar:
+            ja = conn.execute(
+                """SELECT criado_em FROM mensagens_historico WHERE tipo = ? AND status = 'ENVIADA'
+                   AND COALESCE(parcela_id, 0) = ? AND cliente_id = ? AND date(criado_em) = date('now', 'localtime') LIMIT 1""",
+                (dados.tipo, dados.parcela_id or 0, dados.cliente_id)).fetchone()
+            if ja:
+                raise HTTPException(status_code=409, detail=f"Esta mensagem já foi enviada hoje às {str(ja['criado_em'])[11:16]}. Deseja enviar novamente?")
+        cur = conn.execute(
+            """INSERT INTO mensagens_historico (parcela_id, cliente_id, cliente_nome, telefone, tipo, mensagem)
+               VALUES (?, ?, ?, ?, ?, ?)""",
+            (dados.parcela_id, dados.cliente_id, dados.cliente_nome, dados.telefone, dados.tipo, dados.mensagem))
+        return {"id": cur.lastrowid}
+
+
+@app.patch("/mensagens/historico/{msg_id}/status")
+def status_mensagem(msg_id: int, dados: StatusMsgIn):
+    with get_conn() as conn:
+        row = conn.execute("SELECT parcela_id FROM mensagens_historico WHERE id = ?", (msg_id,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Registro não encontrado.")
+        conn.execute("UPDATE mensagens_historico SET status = ?, erro = ? WHERE id = ?", (dados.status, dados.erro, msg_id))
+        if dados.status == "ENVIADA" and row["parcela_id"]:
+            conn.execute("UPDATE parcelas SET avisado_em = ?, canal_aviso = 'WHATSAPP' WHERE id = ?",
+                         (datetime.now().isoformat(timespec="seconds"), row["parcela_id"]))
+    return {"id": msg_id, "status": dados.status}
+
+
+@app.get("/mensagens/historico")
+def historico_mensagens(cliente_id: Optional[int] = None, limite: int = 300):
+    q, params = "SELECT id, criado_em, parcela_id, cliente_id, cliente_nome, telefone, tipo, status, erro FROM mensagens_historico", []
+    if cliente_id:
+        q += " WHERE cliente_id = ?"; params.append(cliente_id)
+    q += " ORDER BY id DESC LIMIT ?"; params.append(min(max(limite, 1), 1000))
+    with get_conn() as conn:
+        return [dict(r) for r in conn.execute(q, params).fetchall()]
+
 
 @app.get("/backup/status")
 def backup_status():

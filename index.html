@@ -4,6 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>JS ARAÚJO LTDA – Sistema de Gestão</title>
+  <meta name="theme-color" content="#0b2a63" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/icones/icone_32.png" />
+  <link rel="icon" type="image/png" sizes="48x48" href="/icones/icone_48.png" />
+  <link rel="icon" type="image/png" sizes="64x64" href="/icones/icone_64.png" />
+  <link rel="icon" type="image/png" sizes="128x128" href="/icones/icone_128.png" />
+  <link rel="icon" type="image/png" sizes="256x256" href="/icones/icone_256.png" />
   <style>
     :root {
       --navy: #0f172a;
@@ -516,10 +522,11 @@
     @media (prefers-reduced-motion: reduce) { .eletro { animation:none; } }
     /* ===== Desempenho do login ===== */
     .login-anim { contain: strict; }
-    .eletro { will-change: transform; animation: flutuar 24s linear infinite; }
+    .eletro { will-change: auto; animation: flutuar 24s linear infinite; animation-play-state: paused; }
+    .login-backdrop.anim-on .eletro { will-change: transform; animation-play-state: running; }
     @keyframes flutuar { 0%,100% { transform: translate3d(0,0,0); } 50% { transform: translate3d(0,-22px,0); } }
     .login-box { box-shadow: 0 0 0 1px rgba(255,255,255,.25); }
-    .login-backdrop.pausado .eletro, .login-backdrop.sem-anim .eletro { animation-play-state: paused; }
+    .login-backdrop.pausado .eletro, .login-backdrop.sem-anim .eletro { animation-play-state: paused !important; }
     .login-backdrop.sem-anim .login-anim { display: none; }
     /* ===== Menu lateral recolhido: abre ao passar o mouse, fecha ao sair ===== */
     body { padding-left: 68px; }
@@ -537,6 +544,8 @@
     .sidebar:not(:hover) .sidebar-footer { opacity: 0; pointer-events: none; }
     @media (max-width: 768px) { body { padding-left: 0; } .sidebar { position: static; width: 100%; } }
     @media print { body { padding-left: 0 !important; } .sidebar { display: none !important; } }
+    .nav button[data-tab="mensagens"]::before { content:""; -webkit-mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z'/></svg>"); mask-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z'/></svg>"); }
+    #wTexto, #modTexto { width:100%; font-family:Consolas, 'Courier New', monospace; font-size:.85rem; line-height:1.45; padding:10px; border:1px solid var(--border); border-radius:6px; resize:vertical; }
   </style>
 </head>
 <body>
@@ -558,6 +567,7 @@
       <button data-tab="nova-venda">Nova venda</button>
       <button data-tab="galpao">Galpão / Estoque</button>
       <button data-tab="relatorios">Relatórios</button>
+      <button data-tab="mensagens">Mensagens</button>
       <button data-tab="configuracoes">Configurações (Logo/Pix)</button>
     </nav>
 
@@ -893,6 +903,21 @@
     </section>
 
     <!-- ABA CONFIGURAÇÕES (LOGO + QRCODE + CHAVE PIX) -->
+    <section id="tab-mensagens" class="hidden">
+      <div class="page-header">
+        <h1>Mensagens de WhatsApp</h1>
+        <p>Histórico de mensagens preparadas e enviadas aos clientes.</p>
+      </div>
+      <div class="card">
+        <div style="overflow-x:auto;">
+          <table>
+            <thead><tr><th>Data / Hora</th><th>Cliente</th><th>Tipo</th><th>Situação</th><th>Ações / Observação</th></tr></thead>
+            <tbody id="tbodyMensagens"><tr><td colspan="5" class="muted">Carregando...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
     <section id="tab-configuracoes" class="hidden">
       <div class="page-header">
         <h1>Configurações da Loja e Pix</h1>
@@ -964,6 +989,22 @@
       </div>
 
       <div class="card" style="margin-top:16px;">
+        <h2 style="font-size:1.05rem; margin-bottom:12px;">Modelos de mensagem do WhatsApp</h2>
+        <div class="field">
+          <label>Modelo</label>
+          <select id="modTipo" onchange="mostrarModelo()"></select>
+        </div>
+        <div class="field">
+          <label>Texto do modelo (use *texto* para negrito)</label>
+          <textarea id="modTexto" rows="14"></textarea>
+        </div>
+        <div class="muted" style="margin-bottom:6px;">Campos automáticos: <span id="modCampos"></span></div>
+        <div class="muted" id="modInfo" style="margin-bottom:12px;"></div>
+        <button type="button" class="btn btn-primary" onclick="salvarModelo()">Salvar modelo</button>
+        <button type="button" class="btn btn-edit" onclick="restaurarModelo()">Restaurar padrão</button>
+      </div>
+
+      <div class="card" style="margin-top:16px;">
         <h2 style="font-size:1.05rem; margin-bottom:12px;">Senha de acesso</h2>
         <form id="formSenha">
           <div class="grid-2">
@@ -1021,6 +1062,34 @@
           <button type="submit" class="btn btn-primary">Confirmar Baixa</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- MODAL MENSAGEM WHATSAPP -->
+  <div class="modal-backdrop" id="modalWhats">
+    <div class="modal" style="max-width:640px; width:94vw;">
+      <h2>Mensagem de WhatsApp</h2>
+      <p class="muted" id="wDestino" style="margin-bottom:10px;"></p>
+      <div class="field">
+        <label>Tipo de mensagem</label>
+        <select id="wTipo" onchange="recarregarPreviaWhats()"></select>
+      </div>
+      <div class="field">
+        <label>Pré-visualização (você pode editar antes de enviar)</label>
+        <textarea id="wTexto" rows="14"></textarea>
+      </div>
+      <p class="muted" id="wAviso" style="color:#b91c1c; margin-bottom:8px;"></p>
+      <div id="wConfirma" class="hidden" style="margin-bottom:8px;">
+        <p style="margin-bottom:10px;"><strong>A mensagem foi enviada no WhatsApp?</strong><br><span class="muted">Só será registrada como enviada se você confirmar.</span></p>
+        <button type="button" class="btn btn-pay" onclick="confirmarEnvioWhats(true)">Sim, foi enviada</button>
+        <button type="button" class="btn btn-edit" onclick="confirmarEnvioWhats(false)">Não enviei</button>
+      </div>
+      <div class="modal-actions" id="wAcoes">
+        <button type="button" class="btn btn-edit" onclick="fecharModal('modalWhats')">Cancelar</button>
+        <button type="button" class="btn btn-edit" onclick="copiarWhats()">Copiar texto</button>
+        <button type="button" class="btn btn-email hidden" id="wBtnPdf" onclick="abrirExtrato(whats.clienteId)">Extrato em PDF</button>
+        <button type="button" class="btn btn-whats" onclick="enviarWhats()">Abrir no WhatsApp</button>
+      </div>
     </div>
   </div>
 
@@ -1104,14 +1173,13 @@
     };
     const ESC_MAP = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
     const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (ch) => ESC_MAP[ch]);
-    function abrirExterno(url) {
+    async function abrirExterno(url) {
       try {
         if (window.pywebview && window.pywebview.api && window.pywebview.api.abrir_externo) {
-          window.pywebview.api.abrir_externo(url);
-          return;
+          return !!(await window.pywebview.api.abrir_externo(url));
         }
       } catch (e) { /* cai no navegador */ }
-      window.open(url, "_blank");
+      return !!window.open(url, "_blank");
     }
     const fmtData = (iso) => iso ? String(iso).slice(0, 10).split("-").reverse().join("/") : "-";
     const fmtDataHoraEmissao = (d = new Date()) => {
@@ -1130,7 +1198,7 @@
         document.querySelectorAll(".nav button").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
         const tab = btn.dataset.tab;
-        ["vencimentos", "cobranca-externa", "clientes", "nova-venda", "galpao", "relatorios", "configuracoes"].forEach(t => {
+        ["vencimentos", "cobranca-externa", "clientes", "nova-venda", "galpao", "relatorios", "mensagens", "configuracoes"].forEach(t => {
           document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== tab);
         });
         if (tab === "cobranca-externa") renderCobrancaExterna();
@@ -1203,6 +1271,7 @@
       document.getElementById("cfgPastaBackup").value = configLoja.pasta_backup || "";
       aplicarVisualLoja();
       carregarStatusBackup();
+      carregarModelosEditor();
     }
 
     // Reduz imagens grandes (logo de vários MB deixava o sistema lento)
@@ -1389,24 +1458,8 @@
       return { linhas, valor, nomeLoja };
     }
 
-    async function enviarCobrancaWhatsApp(parcelaId, valorOverride, brcodeExtra = "") {
-      const p = parcelas.find(x => x.id === parcelaId);
-      if (!p) return;
-      const digits = String(p.cliente_telefone || "").replace(/\D/g, "");
-      if (digits.length < 10) {
-        alert("Este cliente não tem um telefone válido cadastrado. Edite o cliente para corrigir.");
-        return;
-      }
-      try {
-        const { linhas } = await montarMensagemCobranca(p, valorOverride, brcodeExtra);
-        const numero = (digits.startsWith("55") && digits.length >= 12) ? digits : `55${digits}`;
-        abrirExterno(`https://wa.me/${numero}?text=${encodeURIComponent(linhas.join("\n"))}`);
-        await apiFetch(`/parcelas/${parcelaId}/avisar?canal=WHATSAPP`, { method: "PATCH" });
-        await carregarTudo();
-      } catch (err) {
-        if (err.codigo !== 401) alert(err.message);
-      }
-    }
+    // Mantém o nome e os pontos de chamada atuais; agora abre a pré-visualização antes de enviar.
+    function enviarCobrancaWhatsApp(parcelaId) { return abrirWhats(parcelaId); }
 
     async function enviarEmailParcela(parcelaId) {
       const p = parcelas.find(x => x.id === parcelaId);
@@ -1451,6 +1504,7 @@
           <td data-label="Ações" class="actions">
             <button class="btn btn-edit" onclick="abrirEditarCliente(${c.id})">Editar</button>
             <button class="btn btn-email" onclick="abrirExtrato(${c.id})">Extrato</button>
+            <button class="btn btn-whats" onclick="abrirWhats(null, ${c.id}, 'extrato')">WhatsApp</button>
             <button class="btn btn-del" onclick="excluirCliente(${c.id})">Excluir</button>
           </td>
         </tr>
@@ -2156,7 +2210,7 @@
       const contar = (t) => {
         frames++;
         if (t - ini < 800) requestAnimationFrame(contar);
-        else if (frames / ((t - ini) / 1000) < 35) bg.classList.add("sem-anim");
+        else if (frames / ((t - ini) / 1000) >= 50) bg.classList.add("anim-on");  // só anima em computador rápido
       };
       requestAnimationFrame(contar);
       let tmr;
@@ -2237,6 +2291,7 @@
     async function encerrarSistema() {
       if (!confirm("Sair do programa? Será feito um backup automático antes de fechar.")) return;
       try { await apiFetch("/sistema/encerrar", { method: "POST" }); } catch (err) { /* ignora */ }
+      try { window.close(); } catch (err) { /* ignora */ }
       document.body.innerHTML = '<div style="margin:auto;text-align:center;padding:40px;"><h2>Sistema encerrado</h2><p style="margin-top:10px;">Você já pode fechar esta aba. Para voltar, abra o atalho do sistema na Área de Trabalho.</p></div>';
     }
 
@@ -2323,6 +2378,155 @@
     setInterval(() => { if (parcelas.length) carregarTudo(); }, 300000);
 
     document.querySelectorAll(".nav button").forEach(b => { b.title = b.textContent.trim(); });
+    // ===== Módulo de mensagens WhatsApp =====
+    const TIPOS_MSG = { lembrete: "Lembrete de vencimento", vencimento_hoje: "Aviso de vencimento no dia", atraso: "Aviso de parcela em atraso",
+                        confirmacao: "Confirmação de pagamento", extrato: "Envio de extrato financeiro" };
+    const ST_MSG = { ENVIADA: ["Enviada", "#16a34a"], PREPARADA: ["Aguardando confirmação", "#d97706"], FALHOU: ["Falhou", "#d71920"], CANCELADA: ["Não enviada", "#64748b"] };
+    let whats = {};
+
+    function tipoSugerido(p) {
+      const hoje = hojeLocal();
+      if (p.status === "PAGA") return "confirmacao";
+      if (p.vencimento < hoje) return "atraso";
+      if (p.vencimento === hoje) return "vencimento_hoje";
+      return "lembrete";
+    }
+
+    async function abrirWhats(parcelaId, clienteId, tipo) {
+      const p = parcelaId ? parcelas.find(x => x.id === parcelaId) : null;
+      whats = { parcelaId: p ? p.id : null, clienteId: p ? p.cliente_id : clienteId, historicoId: null };
+      const sel = document.getElementById("wTipo");
+      const tipos = p ? Object.keys(TIPOS_MSG) : ["extrato"];
+      sel.innerHTML = tipos.map(t => `<option value="${t}">${esc(TIPOS_MSG[t])}</option>`).join("");
+      sel.value = tipo || (p ? tipoSugerido(p) : "extrato");
+      document.getElementById("wConfirma").classList.add("hidden");
+      document.getElementById("wAcoes").classList.remove("hidden");
+      document.getElementById("wAviso").textContent = "";
+      abrirModal("modalWhats");
+      await recarregarPreviaWhats();
+    }
+
+    async function recarregarPreviaWhats() {
+      const tipo = document.getElementById("wTipo").value;
+      try {
+        const r = await apiFetch("/mensagens/previa", { method: "POST", body: JSON.stringify({
+          tipo, parcela_id: tipo === "extrato" ? null : whats.parcelaId, cliente_id: whats.clienteId }) });
+        Object.assign(whats, { nome: r.cliente_nome, telefone: r.telefone, valido: r.telefone_valido });
+        document.getElementById("wTexto").value = r.mensagem;
+        document.getElementById("wDestino").textContent = `Para: ${r.cliente_nome} — ${r.telefone_valido ? "+" + r.telefone : "telefone inválido"}`;
+        document.getElementById("wAviso").textContent = r.telefone_valido ? "" : "Telefone do cliente inválido. Corrija o cadastro antes de enviar.";
+        document.getElementById("wBtnPdf").classList.toggle("hidden", tipo !== "extrato");
+      } catch (e) {
+        if (e.codigo !== 401) document.getElementById("wAviso").textContent = e.message;
+      }
+    }
+
+    async function enviarWhats() {
+      if (!whats.valido) { alert("Telefone do cliente inválido. Corrija o cadastro antes de enviar."); return; }
+      const texto = document.getElementById("wTexto").value.trim();
+      if (!texto) { alert("A mensagem está vazia."); return; }
+      const tipo = document.getElementById("wTipo").value;
+      const corpo = { tipo, parcela_id: tipo === "extrato" ? null : whats.parcelaId, cliente_id: whats.clienteId,
+                      cliente_nome: whats.nome, telefone: whats.telefone, mensagem: texto, forcar: false };
+      const registrar = () => apiFetch("/mensagens/registrar", { method: "POST", body: JSON.stringify(corpo) });
+      try {
+        let r;
+        try { r = await registrar(); }
+        catch (e) {
+          if (!String(e.message).includes("já foi enviada")) throw e;
+          if (!confirm(e.message)) return;
+          corpo.forcar = true; r = await registrar();   // evita duplicidade: só reenvia com confirmação
+        }
+        whats.historicoId = r.id;
+        const abriu = await abrirExterno(`https://wa.me/${whats.telefone}?text=${encodeURIComponent(texto)}`);
+        if (!abriu) {
+          await apiFetch(`/mensagens/historico/${r.id}/status`, { method: "PATCH", body: JSON.stringify({ status: "FALHOU", erro: "Não foi possível abrir o WhatsApp." }) });
+          alert("Não foi possível abrir o WhatsApp. A mensagem NÃO foi registrada como enviada.");
+          carregarHistoricoMensagens();
+          return;
+        }
+        document.getElementById("wAcoes").classList.add("hidden");
+        document.getElementById("wConfirma").classList.remove("hidden");
+      } catch (e) {
+        if (e.codigo !== 401) alert("Não foi possível preparar o envio: " + e.message);
+      }
+    }
+
+    async function confirmarEnvioWhats(enviou) {
+      try {
+        await apiFetch(`/mensagens/historico/${whats.historicoId}/status`, { method: "PATCH",
+          body: JSON.stringify({ status: enviou ? "ENVIADA" : "CANCELADA" }) });
+      } catch (e) { alert(e.message); }
+      fecharModal("modalWhats");
+      alert(enviou ? "Envio registrado no histórico." : "Mensagem não registrada como enviada.");
+      await carregarTudo();
+      carregarHistoricoMensagens();
+    }
+
+    async function copiarWhats() {
+      try { await navigator.clipboard.writeText(document.getElementById("wTexto").value); alert("Texto copiado."); }
+      catch (e) { alert("Não foi possível copiar. Selecione o texto e use Ctrl+C."); }
+    }
+
+    async function carregarHistoricoMensagens() {
+      const tb = document.getElementById("tbodyMensagens");
+      if (!tb) return;
+      try {
+        const lista = await apiFetch("/mensagens/historico");
+        tb.innerHTML = lista.length ? lista.map(m => {
+          const [rot, cor] = ST_MSG[m.status] || [m.status, "#334155"];
+          const dt = `${fmtData(String(m.criado_em).slice(0, 10))} ${String(m.criado_em).slice(11, 16)}`;
+          const acao = m.status === "PREPARADA"
+            ? `<button class="btn btn-pay" onclick="marcarMensagem(${m.id}, 'ENVIADA')">Confirmar envio</button> <button class="btn btn-edit" onclick="marcarMensagem(${m.id}, 'CANCELADA')">Descartar</button>`
+            : esc(m.erro || "");
+          return `<tr><td>${esc(dt)}</td><td><strong>${esc(m.cliente_nome)}</strong></td><td>${esc(TIPOS_MSG[m.tipo] || m.tipo)}</td><td style="font-weight:600; color:${cor}">${esc(rot)}</td><td>${acao}</td></tr>`;
+        }).join("") : `<tr><td colspan="5" class="muted">Nenhuma mensagem registrada.</td></tr>`;
+      } catch (e) { /* ignora */ }
+    }
+
+    async function marcarMensagem(id, status) {
+      try {
+        await apiFetch(`/mensagens/historico/${id}/status`, { method: "PATCH", body: JSON.stringify({ status }) });
+        await carregarTudo();
+        carregarHistoricoMensagens();
+      } catch (e) { alert(e.message); }
+    }
+    document.querySelector('.nav button[data-tab="mensagens"]').addEventListener("click", carregarHistoricoMensagens);
+
+    let modelosCache = { modelos: [], campos: [] };
+    async function carregarModelosEditor() {
+      try {
+        modelosCache = await apiFetch("/mensagens/modelos");
+        const sel = document.getElementById("modTipo");
+        const atual = sel.value;
+        sel.innerHTML = modelosCache.modelos.map(m => `<option value="${m.tipo}">${esc(m.titulo)}</option>`).join("");
+        if (atual) sel.value = atual;
+        document.getElementById("modCampos").textContent = modelosCache.campos.map(c => "{{" + c + "}}").join("  ");
+        mostrarModelo();
+      } catch (e) { /* ignora */ }
+    }
+    function mostrarModelo() {
+      const m = modelosCache.modelos.find(x => x.tipo === document.getElementById("modTipo").value);
+      if (!m) return;
+      document.getElementById("modTexto").value = m.corpo;
+      document.getElementById("modInfo").textContent = m.personalizado ? "Modelo personalizado." : "Modelo padrão.";
+    }
+    async function salvarModelo() {
+      try {
+        await apiFetch(`/mensagens/modelos/${document.getElementById("modTipo").value}`, { method: "PUT",
+          body: JSON.stringify({ corpo: document.getElementById("modTexto").value }) });
+        alert("Modelo salvo com sucesso!");
+        carregarModelosEditor();
+      } catch (e) { alert(e.message); }
+    }
+    async function restaurarModelo() {
+      if (!confirm("Restaurar o texto padrão deste modelo?")) return;
+      try {
+        await apiFetch(`/mensagens/modelos/${document.getElementById("modTipo").value}`, { method: "DELETE" });
+        carregarModelosEditor();
+      } catch (e) { alert(e.message); }
+    }
+
     // Inicialização
     document.getElementById("mesRelatorio").value = hojeLocal().slice(0, 7);
     iniciarSistema();

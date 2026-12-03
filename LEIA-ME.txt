@@ -1,0 +1,151 @@
+CREDIÁRIO JS ARAÚJO - VERSÃO 1.6.5 (PROGRAMA DE JANELA PRÓPRIA)
+==============================================================
+
+COMO GERAR O INSTALADOR (no seu computador Windows)
+---------------------------------------------------
+1. Tenha instalados: Python 3.12 e Inno Setup 6 (gratuito, jrsoftware.org).
+   Pode ter outras versões do Python no computador: o .bat usa sempre a 3.12
+   (comando "py -3.12"). Para ver as versões instaladas: py -0
+2. Copie TODOS os arquivos desta pasta para a pasta do seu projeto
+   (substitua main.py, index.html, server_runner.py, CrediarioJS.spec e
+   instalador_crediario_js.iss pelos novos).
+3. Dê dois cliques em  gerar_instalador.bat
+4. Ao final, o instalador estará em:  output_instalador\Instalador_Crediario_JS.exe
+5. Leve esse arquivo ao cliente e instale. Não precisa instalar mais nada lá.
+
+IMPORTANTE: o instalador usa o banco da pasta "banco_limpo" (sem clientes de teste).
+Não copie o seu crediario.db de testes para a pasta "dist".
+
+MENSAGENS DE WHATSAPP (1.6)
+---------------------------
+- 5 modelos padronizados: lembrete de vencimento, vencimento no dia, parcela em atraso, confirmação de
+  pagamento e extrato financeiro. Campos automáticos: cliente, parcela, total, valor, vencimento,
+  data de pagamento, chave Pix, Pix Copia e Cola e saldo devedor.
+- O botão WhatsApp abre uma PRÉ-VISUALIZAÇÃO editável. O tipo certo é sugerido pela situação da parcela.
+- Modelos editáveis em Configurações (com botão "Restaurar padrão").
+- Aba "Mensagens": histórico com data, hora, cliente, tipo e situação.
+- A mensagem só vira "Enviada" depois que você confirma no sistema; se o WhatsApp não abrir, fica "Falhou".
+  Mensagem igual no mesmo dia é bloqueada, salvo confirmação.
+- LIMITES DO WHATSAPP: o sistema abre o WhatsApp com o texto pronto e a pessoa aperta Enviar; ele NÃO
+  consegue anexar arquivos nem saber sozinho se a mensagem chegou. Para o PDF do extrato, use o botão
+  "Extrato em PDF" (imprimir > Salvar como PDF) e anexe na conversa. Envio em lote e anexo automático
+  exigem a API oficial do WhatsApp Business (contratada à parte).
+- O histórico e os modelos ficam no mesmo banco, então entram nos backups automáticos.
+
+VISUAL E ALERTAS (1.6)
+----------------------
+- Visual corporativo nas cores da logo: menu azul-marinho com ícones de linha e marca vermelha no item
+  ativo, cabeçalho com a logo, cartões e botões sóbrios.
+- Clientes: botão Excluir. Cliente com vendas pede confirmação reforçada, apaga também as vendas e
+  parcelas dele e guarda um backup de segurança antes (pasta backups).
+- Menu lateral recolhido (só ícones): abre ao passar o mouse e fecha ao tirar o mouse.
+- Tela de login com animação de eletrodomésticos ao fundo e barra de carregamento ao entrar.
+- A animação do login só liga em computadores rápidos (fica parada nos lentos) e pausa ao mover a janela.
+- A janela abre SEM aceleração de vídeo (evita travar em notebooks). Para testar com ela, crie o arquivo
+  vazio %LOCALAPPDATA%\CrediarioJS\usar_gpu.txt e reabra o programa.
+- Se ainda achar a abertura lenta: abra %LOCALAPPDATA%\CrediarioJS\inicio.txt e me envie.
+  Ele mostra quanto tempo cada etapa levou. (O antivírus costuma atrasar a 1ª abertura
+  depois de instalar; adicionar a pasta do programa às exceções ajuda.)
+- Visual renovado e resumo no topo de Vencimentos (atrasadas, hoje, próximos 3 dias, total a receber).
+- Sino de alertas no canto da tela: parcelas atrasadas, vencendo hoje, entregas do galpão e
+  situação do backup. Ao abrir o sistema, um aviso resume o que precisa de atenção.
+- Mensagens agora aparecem como avisos coloridos na tela (sem janelinhas que travam).
+- Abertura mais rápida: programa em pasta (não se descompacta a cada abertura), logo leve
+  e janela com tela de carregamento enquanto o sistema inicia.
+
+ÍCONE DA BARRA DE TAREFAS (1.6.5)
+---------------------------------
+- O icone.ico antigo tinha imagens NÃO quadradas (distorcidas). Foi refeito a partir da logo, quadrado,
+  com 9 tamanhos (16 a 256 px). Vale para o atalho, o instalador e o programa.
+- O programa também aplica esse ícone à janela do Edge direto pelo Windows (reaplica enquanto aberto).
+- Se o ícone antigo continuar aparecendo: desafixe/apague o atalho antigo, reinstale e, se preciso,
+  limpe o cache de ícones (reiniciar o computador resolve).
+
+ATUALIZANDO UMA VERSÃO JÁ INSTALADA (1.6.4)
+-------------------------------------------
+- O instalador agora encerra sozinho o programa que estiver aberto antes de atualizar (antes aparecia
+  "incapaz de fechar automaticamente todos os aplicativos"). Os dados NÃO são apagados: ficam em
+  %LOCALAPPDATA%\CrediarioJS e nos backups.
+- Se mesmo assim a mensagem aparecer: abra o Gerenciador de Tarefas (Ctrl+Shift+Esc), finalize o
+  "CrediarioJS.exe" e clique em "Tentar novamente".
+
+COMO O PROGRAMA ABRE (1.6.2 - ABERTURA RÁPIDA)
+----------------------------------------------
+- Padrão: o sistema abre numa janela do Microsoft Edge em modo aplicativo (sem barra de endereço),
+  que já vem no Windows 10/11. Abre em poucos segundos (a janela antiga do pywebview levava ~11 s só
+  para iniciar). Fechar a janela encerra o sistema e faz um backup.
+- Barra de título azul (cor do sistema) e ícone da logo em alta qualidade na barra de tarefas
+  (ícones quadrados na pasta icones; o instalador copia a pasta junto).
+- Só uma cópia abre por vez: se clicar no atalho de novo, abre outra janela do mesmo sistema ou avisa
+  que ele já está abrindo.
+- Alternativas: CrediarioJS.exe --janela (janela pywebview) e CrediarioJS.exe --navegador.
+- "Exportar Backup" no modo Edge baixa o arquivo para a pasta Downloads.
+- Os tempos de cada abertura ficam em %LOCALAPPDATA%\CrediarioJS\inicio.txt
+
+COMO A JANELA ANTIGA FUNCIONA (--janela)
+--------------------------------------
+- O sistema agora abre numa JANELA PRÓPRIA, como um programa comum, sem
+  navegador e sem barra de endereço. Fechar a janela encerra o sistema
+  (faz um backup antes). O botão "Sair do programa" faz o mesmo.
+- A janela usa o Microsoft Edge WebView2, que já vem no Windows 11 e no
+  Windows 10 atualizado. Se o computador não tiver, o sistema abre sozinho
+  no navegador e mostra um aviso (funciona igual). Para instalar o WebView2:
+  procure "WebView2 Runtime" no site da Microsoft.
+- Para testar no navegador: atalho com  CrediarioJS.exe --navegador
+- "Exportar Backup (.db)" abre a janela do Windows para escolher onde salvar.
+- Se aparecer "O sistema já está aberto", procure a janela na barra de tarefas.
+- Se a janela não abrir, veja %LOCALAPPDATA%\CrediarioJS\janela_erro.txt
+
+IMPORTANTE: não consegui testar a janela no Windows (só o servidor, a tela
+e o modo navegador). Instale uma vez no seu PC e teste: abrir, vender, dar
+baixa, imprimir extrato, exportar backup e enviar WhatsApp/Gmail.
+
+NA PRIMEIRA ABERTURA NO CLIENTE
+-------------------------------
+1. O sistema abre no navegador e pede para CRIAR UMA SENHA. Anote a senha.
+2. Vá em Configurações e confira: nome da loja, chave Pix, multa (2%) e juros (1% ao mês).
+   Para NÃO cobrar juros e multa automáticos, deixe 0 nos dois campos.
+3. Ainda em Configurações, informe a "Pasta extra de backup" (pendrive ou pasta do
+   Google Drive/OneDrive) e clique em "Fazer backup agora".
+4. Cadastre um cliente de teste, lance uma venda, dê baixa, mande um aviso
+   e IMPRIMA o extrato. Depois apague a venda de teste.
+
+O QUE MUDOU NESTA VERSÃO
+------------------------
+- Senha de acesso (tela de login) e proteção contra acesso de outros sites.
+- Backup automático a cada hora (últimos 30 dias) em
+  %LOCALAPPDATA%\CrediarioJS\backups  + cópia na pasta extra, se configurada.
+- "Exportar Backup (.db)" e "Restaurar Backup (.db ou .json)". Restaurar pede
+  confirmação e guarda uma cópia de segurança dos dados atuais antes.
+- QR Code Pix REAL, com o valor da parcela (testado: decodifica igual ao Pix Copia e Cola).
+- Multa e juros sugeridos automaticamente ao dar baixa e no Pix/WhatsApp
+  (editáveis). Pagamentos parciais não apagam mais os juros anteriores.
+- Botão E-mail agora abre o Gmail com a mensagem pronta (antes só registrava).
+- Relatório mensal conta cada pagamento no mês em que foi feito.
+- Datas corrigidas para o horário local (antes usava UTC e errava após as 20h).
+- Textos digitados (nome, observação) não quebram mais a tela.
+- Sem janela preta e, na 1.6, sem navegador: o sistema abre em janela própria.
+- Se a porta 8000 estiver ocupada, o sistema usa a próxima livre.
+
+COMO FUNCIONAM OS AVISOS (para explicar ao cliente)
+---------------------------------------------------
+- WhatsApp: abre a conversa com a mensagem e o Pix prontos; a pessoa aperta Enviar.
+- E-mail: abre o Gmail no navegador com a mensagem pronta; a pessoa aperta Enviar.
+- O Pix é estático: o dinheiro cai na conta, mas a baixa no sistema é manual (botão Receber).
+
+SENHA ESQUECIDA
+---------------
+No computador do cliente, rode:  py redefinir_senha.py
+(os dados não são apagados; o sistema pedirá uma nova senha no próximo acesso).
+
+ONDE FICAM OS DADOS NO COMPUTADOR DO CLIENTE
+--------------------------------------------
+%LOCALAPPDATA%\CrediarioJS\crediario.db      (banco principal)
+%LOCALAPPDATA%\CrediarioJS\backups\          (backups automáticos)
+%LOCALAPPDATA%\CrediarioJS\log.txt / erro.txt (se algo falhar)
+O banco é por usuário do Windows: o cliente deve sempre entrar no mesmo usuário.
+
+AVISO
+-----
+Se o Windows/antivírus avisar sobre "aplicativo desconhecido" ao instalar, é
+porque o programa não tem assinatura digital. Clique em "Mais informações > Executar assim mesmo".

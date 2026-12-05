@@ -1,4 +1,4 @@
-CREDIÁRIO JS ARAÚJO - VERSÃO 1.6.5 (PROGRAMA DE JANELA PRÓPRIA)
+CREDIÁRIO JS ARAÚJO - VERSÃO 1.6.7 (PROGRAMA DE JANELA PRÓPRIA)
 ==============================================================
 
 COMO GERAR O INSTALADOR (no seu computador Windows)
@@ -52,6 +52,27 @@ VISUAL E ALERTAS (1.6)
 - Mensagens agora aparecem como avisos coloridos na tela (sem janelinhas que travam).
 - Abertura mais rápida: programa em pasta (não se descompacta a cada abertura), logo leve
   e janela com tela de carregamento enquanto o sistema inicia.
+
+CARNÊ DE PAGAMENTO (1.6.7)
+--------------------------
+- Para cada venda dá para emitir o carnê no mesmo formato do carnê de papel: capa "Carnê de Pagamento"
+  (empresa e cliente) e, para cada parcela, o canhoto + o recibo com a linha pontilhada de corte e o
+  espaço "AUTENTICAÇÃO DA EMPRESA".
+- Onde emitir: (1) ao criar uma venda, o sistema pergunta "Deseja emitir o carnê agora?";
+  (2) botão "Carnê" em cada linha de Vencimentos (se houver parcelas pagas, pergunta se imprime só as em aberto).
+- Abre uma pré-visualização; "Imprimir carnê" abre a impressão do Windows (também serve "Salvar como PDF").
+  Papel A4, 4 tiras por folha depois da capa; recorte pela linha pontilhada.
+- Os dados da capa (endereço, telefone e CNPJ da empresa) ficam em Configurações > Loja e Pix.
+  Já vêm preenchidos com os do seu carnê atual. O CPF e o endereço do cliente vêm do cadastro do cliente
+  (campo "Endereço / referência"); o "Documento" é o nome do produto da venda.
+- Se o papel do carnê tiver tamanho diferente do A4, me diga a medida que eu ajusto.
+
+FIXAR NA BARRA DE TAREFAS (1.6.6)
+---------------------------------
+- Antes, ao fixar a janela em execução, o Windows gravava o atalho do Edge (ícone do Edge). Agora o programa
+  informa ao Windows o seu próprio ID, comando e ícone, e os atalhos do instalador usam o mesmo ID.
+- Depois de instalar: DESAFIXE o ícone antigo, abra o programa pelo atalho e fixe de novo
+  (botão direito no ícone da barra de tarefas > Fixar na barra de tarefas).
 
 ÍCONE DA BARRA DE TAREFAS (1.6.5)
 ---------------------------------

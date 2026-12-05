@@ -1,7 +1,7 @@
 ; Script do Inno Setup para JS ARAÚJO LTDA - Sistema de Gestão
 
 #define MyAppName "Crediario JS Araujo LTDA"
-#define MyAppVersion "1.6.5"
+#define MyAppVersion "1.6.7"
 #define MyAppPublisher "JS ARAÚJO LTDA"
 #define MyAppExeName "CrediarioJS.exe"
 #define DistDir "dist"
@@ -36,9 +36,9 @@ Source: "icones\*"; DestDir: "{app}\icones"; Flags: ignoreversion
 Source: "{#DistDir}\crediario.db"; DestDir: "{app}"; Flags: onlyifdoesntexist skipifsourcedoesntexist
 
 [Icons]
-Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"
+Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; AppUserModelID: "JSAraujo.CrediarioJS"
 Name: "{group}\Desinstalar {#MyAppName}"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Tasks: desktopicon; AppUserModelID: "JSAraujo.CrediarioJS"
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Description: "Iniciar {#MyAppName} agora"; Flags: nowait postinstall skipifsilent

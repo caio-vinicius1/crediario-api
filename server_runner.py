@@ -135,6 +135,49 @@ def _pasta_app() -> Path:
     return Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
 
 
+APP_ID = "JSAraujo.CrediarioJS"
+
+
+def definir_propriedades_janela(hwnd, exe: str, ico: str, nome: str) -> bool:
+    """Define na janela do Edge o AppUserModelID, o comando e o ícone de relançamento (usados ao fixar na barra de tarefas)."""
+    import ctypes
+    from ctypes import wintypes, byref, POINTER
+    import uuid
+
+    class GUID(ctypes.Structure):
+        _fields_ = [("a", ctypes.c_uint32), ("b", ctypes.c_ushort), ("c", ctypes.c_ushort), ("d", ctypes.c_ubyte * 8)]
+
+    class PKEY(ctypes.Structure):
+        _fields_ = [("fmtid", GUID), ("pid", wintypes.DWORD)]
+
+    class PVAR(ctypes.Structure):
+        _fields_ = [("vt", ctypes.c_ushort), ("r1", ctypes.c_ushort), ("r2", ctypes.c_ushort), ("r3", ctypes.c_ushort), ("val", ctypes.c_void_p * 2)]
+
+    def guid(s):
+        u = uuid.UUID(s)
+        return GUID(u.time_low, u.time_mid, u.time_hi_version, (ctypes.c_ubyte * 8)(*u.bytes[8:]))
+
+    shell, propsys, ole = ctypes.windll.shell32, ctypes.windll.propsys, ctypes.windll.ole32
+    ppv = ctypes.c_void_p()
+    iid = guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99")  # IPropertyStore
+    if shell.SHGetPropertyStoreForWindow(hwnd, byref(iid), byref(ppv)) != 0 or not ppv.value:
+        return False
+    vtbl = ctypes.cast(ctypes.cast(ppv.value, POINTER(ctypes.c_void_p))[0], POINTER(ctypes.c_void_p))
+    set_value = ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p, POINTER(PKEY), POINTER(PVAR))(vtbl[6])
+    commit = ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p)(vtbl[7])
+    release = ctypes.WINFUNCTYPE(ctypes.c_ulong, ctypes.c_void_p)(vtbl[2])
+    fmt = guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3")  # System.AppUserModel
+    ok = True
+    for pid, texto in [(5, APP_ID), (2, f'"{exe}"'), (3, f"{ico},0"), (4, nome)]:  # ID, RelaunchCommand, RelaunchIconResource, RelaunchDisplayName
+        pv = PVAR()
+        if propsys.InitPropVariantFromString(texto, byref(pv)) != 0:
+            ok = False; continue
+        ok = set_value(ppv, byref(PKEY(fmt, pid)), byref(pv)) == 0 and ok
+        ole.PropVariantClear(byref(pv))
+    commit(ppv); release(ppv)
+    return ok
+
+
 def aplicar_icone_janela(proc, ico: Path):
     """Aplica à janela do Edge o ícone .ico de alta qualidade (a barra de tarefas usa um ícone pequeno e borrado)."""
     if os.name != "nt" or not ico.exists():
@@ -162,8 +205,15 @@ def aplicar_icone_janela(proc, ico: Path):
                 if nome.value.startswith("Chrome_WidgetWin"):
                     u.SendMessageW(hwnd, 0x80, 0, pequeno)  # WM_SETICON / ICON_SMALL
                     u.SendMessageW(hwnd, 0x80, 1, grande)   # WM_SETICON / ICON_BIG
+                    if hwnd not in com_propriedades:  # ao fixar na barra de tarefas, usa o nosso .exe e o nosso ícone (e não os do Edge)
+                        try:
+                            definir_propriedades_janela(hwnd, sys.executable if getattr(sys, "frozen", False) else str(Path(__file__).resolve()), str(ico), "JS ARAÚJO LTDA – Sistema de Gestão")
+                        except Exception:
+                            (_LOG_DIR / "icone_erro.txt").write_text(traceback.format_exc(), encoding="utf-8")
+                        com_propriedades.add(hwnd)
             return True
 
+        com_propriedades = set()
         cb = enum_proc(aplicar)
         inicio = time.time()
         while proc.poll() is None:

@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field, field_validator
 
 segno = None  # importado sob demanda em qrcode_data_uri()
 
-APP_VERSION = "1.6.5"
+APP_VERSION = "1.6.7"
 
 if getattr(sys, "frozen", False):
     APP_DIR = Path(sys.executable).resolve().parent
@@ -163,6 +163,9 @@ def init_db():
             "multa_percentual": "REAL DEFAULT 2.0",
             "juros_mensal_percentual": "REAL DEFAULT 1.0",
             "pasta_backup": "TEXT DEFAULT ''",
+            "endereco_loja": "TEXT",
+            "telefone_loja": "TEXT",
+            "cnpj_loja": "TEXT",
         }
         for nome, tipo in novas.items():
             if nome not in cols:
@@ -177,6 +180,10 @@ def init_db():
                 pasta_backup = COALESCE(pasta_backup, '')
             WHERE id = 1
         """)
+        conn.execute("""UPDATE config_loja SET
+            endereco_loja = COALESCE(endereco_loja, 'RUA LINO DE SOUZA, Nº 13 - Bairro: UNIÃO - CEP: 69460-000 - COARI/AM'),
+            telefone_loja = COALESCE(telefone_loja, '92982756997'),
+            cnpj_loja = COALESCE(cnpj_loja, '50925272000170') WHERE id = 1""")
         _preencher_pagamentos(conn)
         conn.executescript("""
         CREATE TABLE IF NOT EXISTS mensagens_modelos (
@@ -617,11 +624,14 @@ class ConfigLojaIn(BaseModel):
     multa_percentual: Optional[float] = Field(None, ge=0, le=100)
     juros_mensal_percentual: Optional[float] = Field(None, ge=0, le=100)
     pasta_backup: Optional[str] = None
+    endereco_loja: Optional[str] = None
+    telefone_loja: Optional[str] = None
+    cnpj_loja: Optional[str] = None
 
 
 CAMPOS_CONFIG_PUBLICOS = (
     "id, nome_loja, logo_base64, qrcode_base64, chave_pix, recebedor_pix, cidade_pix, "
-    "multa_percentual, juros_mensal_percentual, pasta_backup, atualizado_em"
+    "multa_percentual, juros_mensal_percentual, pasta_backup, endereco_loja, telefone_loja, cnpj_loja, atualizado_em"
 )
 
 
@@ -640,11 +650,14 @@ def obter_config_loja():
 def salvar_config_loja(dados: ConfigLojaIn):
     with get_conn() as conn:
         atual = conn.execute(
-            "SELECT multa_percentual, juros_mensal_percentual, pasta_backup FROM config_loja WHERE id = 1"
+            "SELECT multa_percentual, juros_mensal_percentual, pasta_backup, endereco_loja, telefone_loja, cnpj_loja FROM config_loja WHERE id = 1"
         ).fetchone()
         multa = dados.multa_percentual if dados.multa_percentual is not None else atual["multa_percentual"]
         juros = dados.juros_mensal_percentual if dados.juros_mensal_percentual is not None else atual["juros_mensal_percentual"]
         pasta = dados.pasta_backup.strip() if dados.pasta_backup is not None else (atual["pasta_backup"] or "")
+        ender = dados.endereco_loja.strip() if dados.endereco_loja is not None else (atual["endereco_loja"] or "")
+        fone = dados.telefone_loja.strip() if dados.telefone_loja is not None else (atual["telefone_loja"] or "")
+        cnpj = dados.cnpj_loja.strip() if dados.cnpj_loja is not None else (atual["cnpj_loja"] or "")
         conn.execute(
             """
             UPDATE config_loja
@@ -657,6 +670,9 @@ def salvar_config_loja(dados: ConfigLojaIn):
                 multa_percentual = ?,
                 juros_mensal_percentual = ?,
                 pasta_backup = ?,
+                endereco_loja = ?,
+                telefone_loja = ?,
+                cnpj_loja = ?,
                 atualizado_em = CURRENT_TIMESTAMP
             WHERE id = 1
             """,
@@ -670,6 +686,9 @@ def salvar_config_loja(dados: ConfigLojaIn):
                 multa,
                 juros,
                 pasta,
+                ender,
+                fone,
+                cnpj,
             ),
         )
         row = conn.execute(f"SELECT {CAMPOS_CONFIG_PUBLICOS} FROM config_loja WHERE id = 1").fetchone()
@@ -818,6 +837,24 @@ def criar_venda(dados: VendaIn):
             )
 
         return {"id": venda_id, "mensagem": "Venda e parcelas criadas com sucesso."}
+
+
+@app.get("/vendas/{venda_id}/carne")
+def dados_carne(venda_id: int, apenas_abertas: bool = False):
+    """Dados para imprimir o carnê de pagamento de uma venda (somente leitura)."""
+    with get_conn() as conn:
+        v = conn.execute(
+            """SELECT v.id, v.produto, v.valor_total, v.qtd_parcelas, datetime(v.criado_em, 'localtime') AS emitido_em,
+                      c.nome AS cliente_nome, c.cpf AS cliente_cpf, c.telefone AS cliente_telefone, c.observacao AS cliente_endereco
+               FROM vendas v JOIN clientes c ON c.id = v.cliente_id WHERE v.id = ?""", (venda_id,)).fetchone()
+        if not v:
+            raise HTTPException(status_code=404, detail="Venda não encontrada.")
+        cfg = conn.execute("SELECT nome_loja, endereco_loja, telefone_loja, cnpj_loja FROM config_loja WHERE id = 1").fetchone()
+        sql = "SELECT numero_parcela, total_parcelas, vencimento, valor_original, status FROM parcelas WHERE venda_id = ?"
+        if apenas_abertas:
+            sql += " AND status != 'PAGA'"
+        ps = conn.execute(sql + " ORDER BY numero_parcela", (venda_id,)).fetchall()
+        return {"empresa": dict(cfg), "venda": dict(v), "parcelas": [dict(p) for p in ps]}
 
 
 @app.delete("/vendas/{venda_id}")

@@ -945,6 +945,15 @@
             </div>
           </div>
 
+          <div class="field">
+            <label>Endereço da empresa (aparece na capa do carnê)</label>
+            <input type="text" id="cfgEndereco" placeholder="Rua, número, bairro, CEP, cidade/UF" />
+          </div>
+          <div class="grid-2">
+            <div class="field"><label>Telefone da empresa</label><input type="text" id="cfgTelefone" placeholder="(92) 00000-0000" /></div>
+            <div class="field"><label>CNPJ</label><input type="text" id="cfgCnpj" placeholder="00000000000000" /></div>
+          </div>
+
           <div class="grid-2">
             <div class="field">
               <label>Logo da loja (Logo 3D JS ARAÚJO LTDA.png)</label>
@@ -1089,6 +1098,19 @@
         <button type="button" class="btn btn-edit" onclick="copiarWhats()">Copiar texto</button>
         <button type="button" class="btn btn-email hidden" id="wBtnPdf" onclick="abrirExtrato(whats.clienteId)">Extrato em PDF</button>
         <button type="button" class="btn btn-whats" onclick="enviarWhats()">Abrir no WhatsApp</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL CARNÊ -->
+  <div class="modal-backdrop" id="modalCarne">
+    <div class="modal" style="max-width:820px; width:96vw; max-height:92vh; overflow:auto;">
+      <h2>Carnê de pagamento</h2>
+      <p class="muted" style="margin-bottom:10px;">Confira e imprima (na janela de impressão, escolha a impressora ou "Salvar como PDF").</p>
+      <div id="carnePrevia" style="background:#fff; padding:8px; border:1px solid var(--border); border-radius:6px; overflow-x:auto;"></div>
+      <div class="modal-actions" style="margin-top:12px;">
+        <button type="button" class="btn btn-edit" onclick="fecharModal('modalCarne')">Fechar</button>
+        <button type="button" class="btn btn-primary" onclick="imprimirCarne()">Imprimir carnê</button>
       </div>
     </div>
   </div>
@@ -1266,6 +1288,9 @@
       document.getElementById("cfgChavePix").value = configLoja.chave_pix || "50925272000170";
       document.getElementById("cfgRecebedorPix").value = configLoja.recebedor_pix || "JS ARAUJO LTDA";
       document.getElementById("cfgCidadePix").value = configLoja.cidade_pix || "COARI";
+      document.getElementById("cfgEndereco").value = configLoja.endereco_loja || "";
+      document.getElementById("cfgTelefone").value = configLoja.telefone_loja || "";
+      document.getElementById("cfgCnpj").value = configLoja.cnpj_loja || "";
       document.getElementById("cfgMulta").value = configLoja.multa_percentual ?? 2;
       document.getElementById("cfgJuros").value = configLoja.juros_mensal_percentual ?? 1;
       document.getElementById("cfgPastaBackup").value = configLoja.pasta_backup || "";
@@ -1343,7 +1368,10 @@
             cidade_pix: document.getElementById("cfgCidadePix").value.trim().toUpperCase(),
             multa_percentual: Number(document.getElementById("cfgMulta").value || 0),
             juros_mensal_percentual: Number(document.getElementById("cfgJuros").value || 0),
-            pasta_backup: document.getElementById("cfgPastaBackup").value.trim()
+            pasta_backup: document.getElementById("cfgPastaBackup").value.trim(),
+            endereco_loja: document.getElementById("cfgEndereco").value.trim(),
+            telefone_loja: document.getElementById("cfgTelefone").value.trim(),
+            cnpj_loja: document.getElementById("cfgCnpj").value.trim()
           })
         });
         aplicarVisualLoja();
@@ -1554,6 +1582,7 @@
               <button class="btn btn-whats" onclick="enviarCobrancaWhatsApp(${p.id})">WhatsApp</button>
               <button class="btn btn-email" title="Abre o Gmail com a mensagem pronta" onclick="enviarEmailParcela(${p.id})">E-mail</button>
               ${p.status !== "PAGA" ? `<button class="btn btn-pay" onclick="abrirPagamento(${p.id})">Pagar</button>` : ""}
+              <button class="btn btn-email" title="Emitir o carnê de pagamento desta venda" onclick="pedirCarne(${p.venda_id})">Carnê</button>
               <button class="btn btn-del" title="Excluir venda" onclick="excluirVenda(${p.venda_id})">Excluir venda</button>
             </td>
           </tr>
@@ -1988,7 +2017,7 @@
     document.getElementById("formNovaVenda").addEventListener("submit", async (e) => {
       e.preventDefault();
       try {
-        await apiFetch("/vendas", {
+        const nova = await apiFetch("/vendas", {
           method: "POST",
           body: JSON.stringify({
             cliente_id: Number(document.getElementById("vendaCliente").value),
@@ -2002,6 +2031,7 @@
         e.target.reset();
         await carregarTudo();
         document.querySelector('[data-tab="vencimentos"]').click();
+        if (confirm("Venda criada com sucesso.\n\nDeseja emitir o carnê de pagamento agora?")) await emitirCarne(nova.id);
       } catch (err) { alert(err.message); }
     });
 
@@ -2525,6 +2555,79 @@
         await apiFetch(`/mensagens/modelos/${document.getElementById("modTipo").value}`, { method: "DELETE" });
         carregarModelosEditor();
       } catch (e) { alert(e.message); }
+    }
+
+    // ===== Carnê de pagamento =====
+    const CARNE_CSS = `
+      .carne { font-family: Arial, Helvetica, sans-serif; color: #111; width: 190mm; }
+      .tira { display: flex; height: 50mm; margin: 0 0 3.5mm; page-break-inside: avoid; break-inside: avoid; }
+      .parte { box-sizing: border-box; border: 0.35mm solid #222; border-radius: 5mm; overflow: hidden; display: flex; flex-direction: column; height: 50mm; }
+      .canhoto { width: 47%; } .recibo { width: 53%; }
+      .corte { width: 0; border-left: 0.3mm dotted #555; margin: 0 1.6mm; }
+      .topo { flex: 0 0 17mm; padding: 3mm 4mm 0; font-size: 8.5pt; line-height: 1.4; }
+      .topo b { font-size: 9.5pt; }
+      .tab { flex: 0 0 15mm; display: flex; border-top: 0.3mm solid #222; border-bottom: 0.3mm solid #222; }
+      .tab > div { flex: 1; text-align: center; padding: 1.8mm 1mm; font-size: 8.5pt; overflow: hidden; }
+      .tab .h { font-weight: 700; font-size: 8.5pt; margin-bottom: 1.2mm; display: block; }
+      .tab .doc { flex: 1.5; max-height: 15mm; }
+      .aut { flex: 1; display: flex; align-items: center; justify-content: center; text-align: center; font-weight: 700; font-size: 16pt; color: #c2c2c2; line-height: 1.1; padding: 0 5mm; }
+      .capa { box-sizing: border-box; border: 0.35mm solid #222; border-radius: 5mm; height: 50mm; width: 100%; padding: 3mm 6mm; display: flex; flex-direction: column; }
+      .capa h1 { font-family: 'Monotype Corsiva', 'Apple Chancery', 'Lucida Calligraphy', 'URW Chancery L', 'Times New Roman', serif; font-style: italic; font-weight: 400; text-align: center; font-size: 25pt; margin: 0 0 2mm; }
+      .capa .cols { display: flex; flex: 1; }
+      .capa .emp { width: 50%; font-family: 'Times New Roman', serif; font-style: italic; font-size: 8.5pt; line-height: 1.5; }
+      .capa .emp .nome { font-family: Arial, Helvetica, sans-serif; font-style: normal; font-weight: 700; font-size: 13pt; margin-bottom: 1mm; }
+      .capa .cli { width: 50%; font-size: 8.5pt; line-height: 1.45; padding-top: 5mm; padding-left: 3mm; }
+    `;
+    function cpfFmt(c) {
+      const d = String(c || "").replace(/\D/g, "");
+      return d.length === 11 ? d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4") : String(c || "");
+    }
+    function htmlCarne(d) {
+      const emp = d.empresa, v = d.venda, cpf = cpfFmt(v.cliente_cpf);
+      const clienteTxt = `<b>Cliente:</b> <b>${esc(v.cliente_nome)}</b>${cpf ? ` - (${esc(cpf)})` : ""}`;
+      const endereco = `Endereço: ${esc(v.cliente_endereco || "-")}`;
+      const emitido = v.emitido_em ? `${fmtData(String(v.emitido_em).slice(0, 10))}-${String(v.emitido_em).slice(11, 19)}` : "";
+      const contato = [emp.telefone_loja ? `Fone: ${esc(emp.telefone_loja)}` : "", emp.cnpj_loja ? `CNPJ: ${esc(emp.cnpj_loja)}` : ""].filter(Boolean).join(" - ");
+      const capa = `<div class="tira"><div class="capa"><h1>Carnê de Pagamento</h1><div class="cols">
+          <div class="emp"><div class="nome">${esc(emp.nome_loja || "")}</div>${esc(emp.endereco_loja || "")}<br>${contato}</div>
+          <div class="cli">${clienteTxt}<br>${endereco}</div></div></div></div>`;
+      const tiras = d.parcelas.map(p => {
+        const parc = `${p.numero_parcela}/${p.total_parcelas}`, doc = esc(v.produto), venc = fmtData(p.vencimento);
+        return `<div class="tira">
+          <div class="parte canhoto"><div class="topo"><b>Cliente: ${esc(v.cliente_nome)}</b><br>${endereco}</div>
+            <div class="tab"><div class="doc"><span class="h">Documento</span>${doc}</div><div><span class="h">Parc.</span>${parc}</div><div><span class="h">Emitido em</span>${esc(emitido)}</div><div><span class="h">Vencimento</span>${venc}</div></div>
+            <div class="aut">AUTENTICAÇÃO DA EMPRESA</div></div>
+          <div class="corte"></div>
+          <div class="parte recibo"><div class="topo">${clienteTxt}<br>${endereco}</div>
+            <div class="tab"><div class="doc"><span class="h">Documento:</span>${doc}</div><div><span class="h">Parc.:</span>${parc}</div><div><span class="h">Valor:</span>${fmtBRL(p.valor_original)}</div><div><span class="h">Vencimento:</span>${venc}</div></div>
+            <div class="aut">AUTENTICAÇÃO DA EMPRESA</div></div></div>`;
+      }).join("");
+      return `<div class="carne">${capa}${tiras}</div>`;
+    }
+    let carneAtual = "";
+    async function emitirCarne(vendaId, apenasAbertas = false) {
+      try {
+        const d = await apiFetch(`/vendas/${vendaId}/carne?apenas_abertas=${apenasAbertas}`);
+        if (!d.parcelas.length) { alert("Esta venda não tem parcelas em aberto para imprimir."); return; }
+        carneAtual = htmlCarne(d);
+        document.getElementById("carnePrevia").innerHTML = `<style>${CARNE_CSS}</style>${carneAtual}`;
+        abrirModal("modalCarne");
+      } catch (err) { if (err.codigo !== 401) alert(err.message); }
+    }
+    function pedirCarne(vendaId) {
+      const ps = parcelas.filter(x => x.venda_id === vendaId);
+      const temPagas = ps.some(x => x.status === "PAGA");
+      emitirCarne(vendaId, temPagas && confirm("Esta venda já tem parcelas pagas.\n\nOK = imprimir só as parcelas em aberto\nCancelar = imprimir todas as parcelas"));
+    }
+    function imprimirCarne() {
+      const iframe = document.createElement("iframe");
+      iframe.style.cssText = "position:fixed; right:0; bottom:0; width:0; height:0; border:0;";
+      document.body.appendChild(iframe);
+      const doc = iframe.contentWindow.document;
+      doc.open();
+      doc.write(`<html><head><title>Carnê de pagamento</title><style>@page { size: A4; margin: 8mm; } body { margin: 0; } ${CARNE_CSS}</style></head><body>${carneAtual}</body></html>`);
+      doc.close();
+      setTimeout(() => { iframe.contentWindow.focus(); iframe.contentWindow.print(); setTimeout(() => iframe.remove(), 60000); }, 400);
     }
 
     // Inicialização

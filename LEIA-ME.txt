@@ -1,4 +1,4 @@
-CREDIÁRIO JS ARAÚJO - VERSÃO 1.6.7 (PROGRAMA DE JANELA PRÓPRIA)
+CREDIÁRIO JS ARAÚJO - VERSÃO 1.6.8 (PROGRAMA DE JANELA PRÓPRIA)
 ==============================================================
 
 COMO GERAR O INSTALADOR (no seu computador Windows)
@@ -52,6 +52,30 @@ VISUAL E ALERTAS (1.6)
 - Mensagens agora aparecem como avisos coloridos na tela (sem janelinhas que travam).
 - Abertura mais rápida: programa em pasta (não se descompacta a cada abertura), logo leve
   e janela com tela de carregamento enquanto o sistema inicia.
+
+ATUALIZAÇÕES AUTOMÁTICAS (1.6.8)
+--------------------------------
+COMO FUNCIONA
+- O sistema consulta o GitHub (releases) e, havendo versão mais nova, mostra "Atualização disponível" no sino
+  e em Configurações > Atualizações do sistema. O botão "Baixar e instalar" baixa o instalador, CONFERE o
+  sha256, faz um backup, fecha o sistema, atualiza e abre de novo sozinho. Os dados são mantidos.
+- Sem internet o sistema funciona normalmente (só avisa que não conseguiu verificar).
+
+COMO PUBLICAR UMA ATUALIZAÇÃO (o seu "botão")
+1) Aumente o número em main.py (APP_VERSION = "1.6.9", por exemplo).
+2) Rode o gerar_instalador.bat.
+3) (Opcional) escreva o que mudou em NOTAS_VERSAO.txt.
+4) Dê dois cliques em  publicar_atualizacao.bat
+   Na 1ª vez: instale o GitHub CLI (winget install GitHub.cli) e faça login (gh auth login).
+   O script confere tudo, pede confirmação e cria a release com o instalador e o sha256.
+
+IMPORTANTE
+- O repositório com as releases precisa ser PÚBLICO (o sistema do cliente consulta sem senha).
+  Se o repositório do código for privado, crie outro repositório público só para as atualizações e ajuste
+  REPO_ATUALIZACOES (main.py) e REPO_PUBLICACAO (publicar_atualizacao.py) com o mesmo nome.
+- O instalador publicado fica visível a qualquer pessoa: ele leva a logo e a chave Pix da empresa.
+- A PRIMEIRA vez (da versão atual para a 1.6.8) precisa ser instalada na mão; daí em diante é automático.
+- Sem assinatura digital, o Windows pode mostrar "aplicativo desconhecido" no instalador.
 
 CARNÊ DE PAGAMENTO (1.6.7)
 --------------------------

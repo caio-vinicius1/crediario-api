@@ -1,7 +1,7 @@
 ; Script do Inno Setup para JS ARAÚJO LTDA - Sistema de Gestão
 
 #define MyAppName "Crediario JS Araujo LTDA"
-#define MyAppVersion "1.6.7"
+#define MyAppVersion "1.6.8"
 #define MyAppPublisher "JS ARAÚJO LTDA"
 #define MyAppExeName "CrediarioJS.exe"
 #define DistDir "dist"
@@ -42,6 +42,7 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDi
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Description: "Iniciar {#MyAppName} agora"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Flags: nowait; Check: WizardSilent
 
 [UninstallRun]
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /T /IM {#MyAppExeName}"; Flags: runhidden; RunOnceId: "EncerrarCrediarioJS"
@@ -54,6 +55,8 @@ var
   ResultCode: Integer;
 begin
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /T /IM {#MyAppExeName}', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  // fecha também a janela do Edge do programa (só a que usa a pasta do sistema; não mexe nos outros Edge)
+  Exec('powershell.exe', '-NoProfile -WindowStyle Hidden -Command "Get-CimInstance Win32_Process -Filter ""Name=''msedge.exe''"" | Where-Object { $_.CommandLine -like ''*CrediarioJS\edge_perfil*'' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
   Sleep(1200);
 end;
 

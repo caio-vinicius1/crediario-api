@@ -998,6 +998,14 @@
       </div>
 
       <div class="card" style="margin-top:16px;">
+        <h2 style="font-size:1.05rem; margin-bottom:12px;">Atualizações do sistema</h2>
+        <p id="atualInfo" class="muted" style="margin-bottom:10px;">Verificando...</p>
+        <pre id="atualNotas" class="muted hidden" style="white-space:pre-wrap; margin-bottom:10px;"></pre>
+        <button type="button" class="btn btn-edit" onclick="verificarAtualizacao(true)">Verificar atualizações</button>
+        <button type="button" class="btn btn-primary hidden" id="btnInstalarAtual" onclick="instalarAtualizacao()">Baixar e instalar</button>
+      </div>
+
+      <div class="card" style="margin-top:16px;">
         <h2 style="font-size:1.05rem; margin-bottom:12px;">Modelos de mensagem do WhatsApp</h2>
         <div class="field">
           <label>Modelo</label>
@@ -1297,6 +1305,7 @@
       aplicarVisualLoja();
       carregarStatusBackup();
       carregarModelosEditor();
+      verificarAtualizacao(false);
     }
 
     // Reduz imagens grandes (logo de vários MB deixava o sistema lento)
@@ -2388,7 +2397,9 @@
         if (dev.length) itens.push({ n: dev.length, c: "warn", i: "", t: dev.length + " entrega(s)/chegada(s) do galpão para hoje ou atrasadas", s: "Toque para ver", a: "irParaAba('galpao')" });
         const bk = await apiFetch("/backup/status");
         if (bk.erro_extra) itens.push({ n: 1, c: "danger", i: "", t: "Falha no backup extra", s: bk.erro_extra, a: "irParaAba('configuracoes')" });
-        else if (!bk.pasta_extra) itens.push({ n: 0, c: "info", i: "", t: "Configure uma pasta extra de backup", s: "Pendrive ou pasta da nuvem", a: "irParaAba('configuracoes')" });
+        const at = await apiFetch("/atualizacao/verificar");
+        if (at.disponivel) itens.push({ n: 1, c: "info", i: "", t: `Atualização disponível: versão ${at.ultima}`, s: "Toque para atualizar em Configurações", a: "irParaAba('configuracoes')" });
+        if (false) {} else if (!bk.pasta_extra) itens.push({ n: 0, c: "info", i: "", t: "Configure uma pasta extra de backup", s: "Pendrive ou pasta da nuvem", a: "irParaAba('configuracoes')" });
       } catch (e) { if (e && e.codigo === 401) return; }
 
       const total = itens.reduce((a, x) => a + x.n, 0);
@@ -2628,6 +2639,25 @@
       doc.write(`<html><head><title>Carnê de pagamento</title><style>@page { size: A4; margin: 8mm; } body { margin: 0; } ${CARNE_CSS}</style></head><body>${carneAtual}</body></html>`);
       doc.close();
       setTimeout(() => { iframe.contentWindow.focus(); iframe.contentWindow.print(); setTimeout(() => iframe.remove(), 60000); }, 400);
+    }
+
+    // ===== Atualizações =====
+    async function verificarAtualizacao(forcar) {
+      const info = document.getElementById("atualInfo"), notas = document.getElementById("atualNotas"), btn = document.getElementById("btnInstalarAtual");
+      if (!info) return;
+      try {
+        const r = await apiFetch(`/atualizacao/verificar?forcar=${forcar ? "true" : "false"}`);
+        btn.classList.toggle("hidden", !r.disponivel); notas.classList.toggle("hidden", !(r.disponivel && r.notas));
+        if (r.erro) info.textContent = `Versão instalada: ${r.versao_atual}. ${r.erro}`;
+        else if (r.disponivel) { info.textContent = `Nova versão disponível: ${r.ultima} (instalada: ${r.versao_atual}).`; notas.textContent = r.notas || ""; }
+        else info.textContent = `Você está na versão mais recente (${r.versao_atual}).`;
+      } catch (err) { if (err.codigo !== 401) info.textContent = "Não foi possível verificar agora."; }
+    }
+    async function instalarAtualizacao() {
+      if (!confirm("Baixar e instalar a atualização agora?\n\nO sistema fará um backup, vai fechar e abrir de novo sozinho. Seus dados são mantidos.")) return;
+      const info = document.getElementById("atualInfo"); info.textContent = "Baixando a atualização... aguarde (não feche o sistema).";
+      try { const r = await apiFetch("/atualizacao/instalar", { method: "POST" }); info.textContent = r.mensagem; }
+      catch (err) { info.textContent = err.message; alert(err.message); }
     }
 
     // Inicialização

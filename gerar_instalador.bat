@@ -2,7 +2,7 @@
 chcp 65001 >nul
 cd /d "%~dp0"
 echo ==============================================
-echo   Gerando o instalador do Crediario JS 1.6.7
+echo   Gerando o instalador do Crediario JS 1.6.8
 echo ==============================================
 echo.
 py -3.12 --version >nul 2>&1

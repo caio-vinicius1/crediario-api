@@ -3,15 +3,19 @@ from datetime import date, datetime
 from dateutil.relativedelta import relativedelta  # pip install python-dateutil
 import hashlib
 import hmac
+import json
 import os
 from pathlib import Path
 import re
 import secrets
 import shutil
 import sqlite3
+import subprocess
 import sys
+import tempfile
 import threading
 import time
+import urllib.request
 from typing import Literal, Optional
 from urllib.parse import urlparse
 import unicodedata
@@ -22,7 +26,7 @@ from pydantic import BaseModel, Field, field_validator
 
 segno = None  # importado sob demanda em qrcode_data_uri()
 
-APP_VERSION = "1.6.7"
+APP_VERSION = "1.6.8"
 
 if getattr(sys, "frozen", False):
     APP_DIR = Path(sys.executable).resolve().parent
@@ -1368,6 +1372,92 @@ def historico_mensagens(cliente_id: Optional[int] = None, limite: int = 300):
     q += " ORDER BY id DESC LIMIT ?"; params.append(min(max(limite, 1), 1000))
     with get_conn() as conn:
         return [dict(r) for r in conn.execute(q, params).fetchall()]
+
+
+# ---------------------------------------------------------------------------
+# Atualizações (releases do GitHub)
+# ---------------------------------------------------------------------------
+
+REPO_ATUALIZACOES = os.environ.get("CREDIARIO_REPO", "caio-vinicius1/crediario-api")
+ARQ_INSTALADOR = "Instalador_Crediario_JS.exe"
+_cache_atualizacao = {"t": 0.0, "dados": None}
+
+
+def _versao_tupla(texto: str):
+    mt = re.search(r"(\d+)\.(\d+)\.(\d+)", texto or "")
+    return tuple(int(x) for x in mt.groups()) if mt else (0, 0, 0)
+
+
+def _buscar_ultima_release() -> dict:
+    req = urllib.request.Request(
+        f"https://api.github.com/repos/{REPO_ATUALIZACOES}/releases/latest",
+        headers={"Accept": "application/vnd.github+json", "User-Agent": "CrediarioJS-Atualizador"})
+    with urllib.request.urlopen(req, timeout=6) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+@app.get("/atualizacao/verificar")
+def verificar_atualizacao(forcar: bool = False):
+    """Consulta a última release publicada. O resultado fica em cache por 6 horas (a menos que forcar=true)."""
+    if not forcar and _cache_atualizacao["dados"] and time.time() - _cache_atualizacao["t"] < 6 * 3600:
+        return _cache_atualizacao["dados"]
+    base = {"versao_atual": APP_VERSION, "disponivel": False}
+    try:
+        rel = _buscar_ultima_release()
+    except Exception:
+        return {**base, "erro": "Não foi possível verificar (sem internet, ou nenhuma versão publicada)."}
+    tag = rel.get("tag_name") or ""
+    asset = next((a for a in rel.get("assets", []) if a.get("name", "").lower() == ARQ_INSTALADOR.lower()), None)
+    corpo = rel.get("body") or ""
+    achou = re.search(r"sha256:\s*([0-9a-fA-F]{64})", corpo)
+    nova = _versao_tupla(tag) > _versao_tupla(APP_VERSION)
+    dados = {**base, "ultima": tag.lstrip("v"), "disponivel": bool(nova and asset and achou), "notas": re.sub(r"\n*sha256:.*", "", corpo)[:1500],
+             "url": asset["browser_download_url"] if asset else None, "tamanho": asset.get("size") if asset else None,
+             "sha256": achou.group(1).lower() if achou else None, "publicada_em": rel.get("published_at")}
+    _cache_atualizacao.update(t=time.time(), dados=dados)
+    return dados
+
+
+@app.post("/atualizacao/instalar")
+def instalar_atualizacao():
+    """Baixa o instalador da última versão, confere o sha256, faz backup e executa a atualização."""
+    info = verificar_atualizacao(forcar=True)
+    if not info.get("disponivel"):
+        raise HTTPException(status_code=400, detail="Não há atualização disponível.")
+    url = info["url"]
+    if not url.startswith(f"https://github.com/{REPO_ATUALIZACOES}/releases/download/"):
+        raise HTTPException(status_code=400, detail="Endereço de download não permitido.")
+    pasta = Path(tempfile.gettempdir()) / "CrediarioJS_atualizacao"
+    pasta.mkdir(parents=True, exist_ok=True)
+    destino = pasta / ARQ_INSTALADOR
+    h = hashlib.sha256()
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "CrediarioJS-Atualizador"})
+        with urllib.request.urlopen(req, timeout=60) as r, open(destino, "wb") as f:
+            total = 0
+            while True:
+                bloco = r.read(1024 * 256)
+                if not bloco:
+                    break
+                total += len(bloco)
+                if total > 400 * 1024 * 1024:
+                    raise ValueError("arquivo grande demais")
+                h.update(bloco)
+                f.write(bloco)
+    except Exception as exc:
+        destino.unlink(missing_ok=True)
+        raise HTTPException(status_code=502, detail=f"Falha ao baixar a atualização: {exc}")
+    if h.hexdigest().lower() != info["sha256"]:
+        destino.unlink(missing_ok=True)
+        raise HTTPException(status_code=502, detail="O arquivo baixado não confere com o publicado (sha256). A atualização foi cancelada.")
+    try:
+        backup_automatico()
+    except Exception:
+        pass
+    flags = (0x00000008 | 0x00000200) if os.name == "nt" else 0  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+    subprocess.Popen([str(destino), "/SILENT", "/NOCANCEL", "/SP-"], creationflags=flags, close_fds=True)
+    threading.Timer(1.5, lambda: os._exit(0)).start()
+    return {"mensagem": "Instalando a atualização. O sistema vai fechar e abrir de novo sozinho."}
 
 
 @app.get("/backup/status")
